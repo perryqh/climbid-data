@@ -88,6 +88,20 @@ impl AreaConfig {
     }
 }
 
+/// Parses and validates a config from TOML text.
+///
+/// ```
+/// use crag_pack_core::AreaConfig;
+///
+/// let cfg: AreaConfig = r#"
+///     name = "Example Crag"
+///     slug = "example_crag"
+///     openbeta_root = "bf4481e8-d698-5b5f-a46d-81f807c26d7d"
+///     bbox = { south = 43.0, west = -90.0, north = 43.1, east = -89.9 }
+///     raster = { min_zoom = 13, max_zoom = 16 }
+/// "#.parse().unwrap();
+/// assert_eq!(cfg.raster.max_zoom, 16);
+/// ```
 impl std::str::FromStr for AreaConfig {
     type Err = ConfigError;
 
@@ -184,6 +198,86 @@ mod tests {
         let bad = format!("{VALID}\nextra = 1\n");
         assert!(matches!(
             bad.parse::<AreaConfig>(),
+            Err(ConfigError::Parse(_))
+        ));
+    }
+
+    #[test]
+    fn rejects_unknown_top_level_fields() {
+        let bad = format!("extra = 1\n{VALID}");
+        assert!(matches!(
+            bad.parse::<AreaConfig>(),
+            Err(ConfigError::Parse(_))
+        ));
+    }
+
+    #[test]
+    fn rejects_missing_fields() {
+        let bad = VALID.replace("slug = \"devils_lake\"", "");
+        let err = bad.parse::<AreaConfig>().unwrap_err();
+        assert!(err.to_string().contains("slug"), "{err}");
+    }
+
+    #[test]
+    fn slug_rules() {
+        for bad in ["", "Devils", "devils lake", "devils.lake", "dévils"] {
+            let toml = VALID.replace("slug = \"devils_lake\"", &format!("slug = {bad:?}"));
+            assert!(
+                matches!(toml.parse::<AreaConfig>(), Err(ConfigError::BadSlug(_))),
+                "slug {bad:?} should be rejected"
+            );
+        }
+        for good in ["a", "devils-lake", "area_51"] {
+            let toml = VALID.replace("slug = \"devils_lake\"", &format!("slug = {good:?}"));
+            assert!(
+                toml.parse::<AreaConfig>().is_ok(),
+                "slug {good:?} should be accepted"
+            );
+        }
+    }
+
+    #[test]
+    fn uuid_rules() {
+        let root = "bf4481e8-d698-5b5f-a46d-81f807c26d7d";
+        for bad in [
+            "",
+            "bf4481e8-d698-5b5f-a46d-81f807c26d7", // last group too short
+            "bf4481e8-d698-5b5f-a46d-81f807c26d7dd", // last group too long
+            "bf4481e8-d698-5b5f-a46d-81f807c26d7g", // non-hex
+            "bf4481e8-d698-5b5f-a46d81f807c26d7d", // four groups
+        ] {
+            let toml = VALID.replace(root, bad);
+            assert!(
+                matches!(toml.parse::<AreaConfig>(), Err(ConfigError::BadUuid(_))),
+                "uuid {bad:?} should be rejected"
+            );
+        }
+        let upper = VALID.replace(root, &root.to_uppercase());
+        assert!(
+            upper.parse::<AreaConfig>().is_ok(),
+            "uppercase hex is a valid UUID"
+        );
+    }
+
+    #[test]
+    fn zoom_bounds() {
+        let with = |min: u8, max: u8| {
+            VALID
+                .replace("min_zoom = 13", &format!("min_zoom = {min}"))
+                .replace("max_zoom = 18", &format!("max_zoom = {max}"))
+                .parse::<AreaConfig>()
+        };
+        assert!(with(15, 15).is_ok(), "a single zoom level is allowed");
+        assert!(with(0, MAX_RASTER_ZOOM).is_ok());
+        assert!(matches!(
+            with(13, MAX_RASTER_ZOOM + 1),
+            Err(ConfigError::BadZoomRange { .. })
+        ));
+        // Negative or > 255 zooms fail to deserialize into u8.
+        assert!(matches!(
+            VALID
+                .replace("min_zoom = 13", "min_zoom = -1")
+                .parse::<AreaConfig>(),
             Err(ConfigError::Parse(_))
         ));
     }

@@ -32,6 +32,14 @@ impl Bbox {
     /// # Errors
     /// Returns an error if any edge is not finite, out of range, or the
     /// edges are not strictly ordered (south < north, west < east).
+    ///
+    /// ```
+    /// use crag_pack_core::Bbox;
+    ///
+    /// let devils_lake = Bbox::new(43.385, -89.765, 43.440, -89.655).unwrap();
+    /// assert!(devils_lake.contains(43.4175, -89.7275));
+    /// assert!(Bbox::new(43.44, -89.765, 43.385, -89.655).is_err()); // south > north
+    /// ```
     pub fn new(south: f64, west: f64, north: f64, east: f64) -> Result<Self, BboxError> {
         for (name, value) in [
             ("south", south),
@@ -169,5 +177,53 @@ mod tests {
             Bbox::new(0.0, f64::NAN, 1.0, 1.0),
             Err(BboxError::NotFinite { name: "west" })
         );
+    }
+
+    use proptest::prelude::*;
+
+    /// (low, high) with low < high, both inside `range`.
+    fn ordered(lo: f64, hi: f64) -> impl Strategy<Value = (f64, f64)> {
+        (lo..hi, lo..hi)
+            .prop_filter("distinct", |(a, b)| (a - b).abs() > 1e-9)
+            .prop_map(|(a, b)| if a < b { (a, b) } else { (b, a) })
+    }
+
+    proptest! {
+        #[test]
+        fn any_ordered_in_range_box_is_valid_and_contains_its_corners_and_center(
+            (south, north) in ordered(-90.0, 90.0),
+            (west, east) in ordered(-180.0, 180.0),
+        ) {
+            let b = Bbox::new(south, west, north, east).unwrap();
+            for (lat, lon) in [
+                (south, west), (south, east), (north, west), (north, east),
+                (f64::midpoint(south, north), f64::midpoint(west, east)),
+            ] {
+                prop_assert!(b.contains(lat, lon), "{lat},{lon} not in {b:?}");
+            }
+        }
+
+        #[test]
+        fn swapping_either_axis_is_rejected(
+            (south, north) in ordered(-90.0, 90.0),
+            (west, east) in ordered(-180.0, 180.0),
+        ) {
+            prop_assert!(Bbox::new(north, west, south, east).is_err());
+            prop_assert!(Bbox::new(south, east, north, west).is_err());
+        }
+
+        #[test]
+        fn points_outside_are_not_contained(
+            (south, north) in ordered(-80.0, 80.0),
+            (west, east) in ordered(-170.0, 170.0),
+            d in 1e-6f64..5.0,
+        ) {
+            let b = Bbox::new(south, west, north, east).unwrap();
+            let (mid_lat, mid_lon) = (f64::midpoint(south, north), f64::midpoint(west, east));
+            prop_assert!(!b.contains(north + d, mid_lon));
+            prop_assert!(!b.contains(south - d, mid_lon));
+            prop_assert!(!b.contains(mid_lat, east + d));
+            prop_assert!(!b.contains(mid_lat, west - d));
+        }
     }
 }
