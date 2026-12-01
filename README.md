@@ -32,6 +32,10 @@ cargo run -p crag-pack -- check-config areas/devils_lake.toml
 
 ## Development
 
+Git hooks are managed by [rusty-hook](https://github.com/swellaby/rusty-hook): the first
+`cargo test` installs a pre-commit hook that runs fmt, clippy and the tests (see
+`.rusty-hook.toml`).
+
 ```sh
 cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
