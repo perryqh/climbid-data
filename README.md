@@ -17,6 +17,21 @@ the route, and the climbs on the wall. The page is static: it reads the pack's
 exported data and streams the basemaps straight out of the `.pmtiles` files
 with HTTP range requests.
 
+## Numbers
+
+- **One command, reproducible:** `crag-pack build` produces Devils Lake's
+  whole pack (2,642 climbs, 438 crags, approaches for 389, 71 MB of
+  basemaps) in 0.3 s from cache. Identical inputs give byte-identical files.
+- **Statewide input, park-sized memory:** reading OSM for one park from the
+  283 MB Wisconsin extract takes 1.8 s at 124 MB peak (40 MB on one thread),
+  down from 10.8 s and 1,078 MB.
+- **10× the Python pipeline:** the OpenBeta ingest is 10× faster than the
+  Python exporter it replaced, at under half the memory, and matches it row
+  for row.
+- **Routing:** all 438 crags in 4 ms.
+
+Method and the full tables: [docs/benchmarks.md](docs/benchmarks.md).
+
 > Status: the full pipeline works end to end: OpenBeta ingest (matching
 > crag-map's Python exporter row for row), approach routing, and raster
 > basemaps packed as PMTiles, built by one command.
@@ -31,6 +46,7 @@ with HTTP range requests.
 | `fixtures/` | Small real inputs for offline tests, see [fixtures/README.md](fixtures/README.md) |
 | `scripts/` | Fixture fetching, the Python parity reference, an SVG renderer for spot-checking approaches, and demo build/serve helpers |
 | `demo/` | The static web demo |
+| `docs/` | Benchmarks and the write-up draft |
 
 ## Usage
 

@@ -9,6 +9,7 @@
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashSet};
 
+use rayon::prelude::*;
 use rstar::RTree;
 use rstar::primitives::{GeomWithData, Line};
 use serde_json::{Value, json};
@@ -408,8 +409,10 @@ pub fn plan(
         .map(|(_, _, s)| graph.edge_component(s.edge))
         .collect();
 
+    // Each area is an independent search over shared, read-only data, so
+    // they run in parallel; collect() keeps input order.
     let results = areas
-        .iter()
+        .par_iter()
         .map(|a| {
             let outcome = if reachable.is_empty() {
                 Outcome::NoRoute

@@ -202,18 +202,23 @@ fn approaches(
             .with_context(|| format!("opening {}", pack.display()))?;
     let areas = packdb::leaf_areas(&conn)
         .with_context(|| format!("reading leaf areas from {}", pack.display()))?;
+    let timer = std::time::Instant::now();
+    let mut lap = {
+        let mut last = timer;
+        move |stage: &str| {
+            eprintln!(
+                "  {stage:<14} {:>8.1} ms",
+                last.elapsed().as_secs_f64() * 1000.0
+            );
+            last = std::time::Instant::now();
+        }
+    };
     let dem = Dem::load(dem_path)?;
-    let extract = osm::read(osm_path)?;
+    lap("read DEM");
+    let extract = osm::read(osm_path, Some(&cfg.bbox))?;
+    lap("read OSM");
     let graph = TrailGraph::build(&extract, &cfg.bbox, &dem, cfg.approach.speed_model);
-    let components = graph.component.iter().max().map_or(0, |c| c + 1);
-    eprintln!(
-        "trail graph: {} nodes, {} edges, {} components; {} parking lots in OSM",
-        graph.nodes.len(),
-        graph.edges.len(),
-        components,
-        extract.parkings.len()
-    );
-
+    lap("build graph");
     let plan = approach::plan(
         &graph,
         &dem,
@@ -222,7 +227,18 @@ fn approaches(
         &areas,
         &extract.parkings,
     );
+    lap("route");
     packdb::write_trails(&mut conn, &graph, &plan)?;
+    lap("write tables");
+    let components = graph.component.iter().max().map_or(0, |c| c + 1);
+    eprintln!(
+        "trail graph: {} nodes, {} edges, {} components; {} parking lots in OSM; {:.0} ms total",
+        graph.nodes.len(),
+        graph.edges.len(),
+        components,
+        extract.parkings.len(),
+        timer.elapsed().as_secs_f64() * 1000.0
+    );
     if let Some(path) = geojson {
         std::fs::write(path, approach::to_geojson(&plan).to_string())
             .with_context(|| format!("writing {}", path.display()))?;
