@@ -81,6 +81,15 @@ enum Command {
         #[arg(long)]
         dem: Option<PathBuf>,
     },
+    /// Export a built pack as static data for the web demo (`demo/`):
+    /// pack.geojson, areas.json and pack.json.
+    ExportWeb {
+        /// Pack directory written by `build` (needs pack.db and manifest.json).
+        pack_dir: PathBuf,
+        /// Directory to write the data files into, e.g. `site/data`.
+        #[arg(short, long)]
+        out_dir: PathBuf,
+    },
     Approaches {
         /// Path to an area TOML file.
         config: PathBuf,
@@ -123,6 +132,18 @@ fn main() -> Result<()> {
             osm,
             dem,
         ),
+        Command::ExportWeb { pack_dir, out_dir } => {
+            let stats = crag_pack_core::web::write(&pack_dir, &out_dir)?;
+            println!(
+                "wrote {}: {} areas, {} approaches, {} trail segments, {} parking lots",
+                out_dir.display(),
+                stats.areas,
+                stats.approaches,
+                stats.trails,
+                stats.parking
+            );
+            Ok(())
+        }
         Command::Approaches {
             config,
             pack,

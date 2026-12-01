@@ -11,6 +11,12 @@ to every crag.
 Built to feed [Crag Atlas](https://github.com/perryqh/crag-map), an offline
 Android climbing map.
 
+**[Live demo →](https://perryqh.github.io/crag-pack/)** Click any crag at
+Devils Lake to see its approach from parking: walking time, distance, climb,
+the route, and the climbs on the wall. The page is static: it reads the pack's
+exported data and streams the basemaps straight out of the `.pmtiles` files
+with HTTP range requests.
+
 > Status: the full pipeline works end to end: OpenBeta ingest (matching
 > crag-map's Python exporter row for row), approach routing, and raster
 > basemaps packed as PMTiles, built by one command.
@@ -23,7 +29,8 @@ Android climbing map.
 | `crates/crag-pack` | CLI over the library |
 | `areas/` | One TOML config per area (OpenBeta root, bbox, raster zooms) |
 | `fixtures/` | Small real inputs for offline tests, see [fixtures/README.md](fixtures/README.md) |
-| `scripts/` | Fixture fetching, the Python parity reference, and an SVG renderer for spot-checking approaches |
+| `scripts/` | Fixture fetching, the Python parity reference, an SVG renderer for spot-checking approaches, and demo build/serve helpers |
+| `demo/` | The static web demo |
 
 ## Usage
 
@@ -69,6 +76,23 @@ Crag Atlas's Room database, so the app can use it as-is. `approaches` adds:
 | `trail_nodes`, `trail_edges` | The routable graph from OSM walkable ways: per-edge length, elevation gain and loss, and walking time in each direction; geometry as an encoded polyline |
 | `pois` | Public parking lots inside the bbox |
 | `approaches` | Up to `parkings_per_area` best walks per leaf area from distinct lots: length, off-trail meters, gain, loss, estimated minutes, geometry. One `status` row (`no_trail_nearby` / `no_route`) for areas with none |
+
+### Web demo
+
+`demo/` is a static page (MapLibre GL JS and the PMTiles protocol from a CDN,
+no build step). `crag-pack export-web <pack-dir> -o site/data` writes its data
+from a built pack: `pack.geojson` (trails, parking, crags, approach lines),
+`areas.json` (approaches and climbs per crag) and `pack.json` (name, bbox,
+stats, attribution).
+
+```sh
+scripts/build_demo.sh packs/devils_lake site   # export + copy + verify tile checksums
+python3 scripts/serve_demo.py site             # http://127.0.0.1:8000 (supports Range)
+```
+
+The `Demo site` workflow publishes it to GitHub Pages. It rebuilds the pack
+data from the checked-in fixtures, and takes the basemaps (too large for the
+repo) from a GitHub Release, checked against that build's manifest.
 
 ### The pack
 

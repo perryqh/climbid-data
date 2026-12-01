@@ -1,3 +1,4 @@
 /target
 /fixtures/cache/
 /.crag-pack-cache/
+/site/
