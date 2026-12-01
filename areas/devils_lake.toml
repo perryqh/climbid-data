@@ -12,3 +12,10 @@ east = -89.655
 [raster]
 min_zoom = 13
 max_zoom = 18
+
+# Optional; these are the defaults.
+[approach]
+max_snap_m = 250
+parkings_per_area = 3
+speed_model = "tobler"   # or "naismith"
+off_trail_factor = 0.6

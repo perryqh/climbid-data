@@ -6,6 +6,7 @@ use std::path::Path;
 use serde::Deserialize;
 
 use crate::bbox::Bbox;
+use crate::walking::SpeedModel;
 
 /// Highest zoom we will fetch raster tiles for. NAIP/USGS imagery has no
 /// useful detail past this, and each extra level quadruples the tile count.
@@ -22,6 +23,33 @@ pub struct AreaConfig {
     pub openbeta_root: String,
     pub bbox: Bbox,
     pub raster: RasterConfig,
+    /// Approach routing settings; every field has a default.
+    #[serde(default)]
+    pub approach: ApproachConfig,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ApproachConfig {
+    /// Farthest an area or parking lot may be from a trail, meters. Beyond
+    /// this an area is reported as `no_trail_nearby`.
+    pub max_snap_m: f64,
+    /// How many approaches (from distinct lots) to keep per area.
+    pub parkings_per_area: usize,
+    pub speed_model: SpeedModel,
+    /// Off-trail speed as a fraction of on-trail speed (Tobler suggests 0.6).
+    pub off_trail_factor: f64,
+}
+
+impl Default for ApproachConfig {
+    fn default() -> Self {
+        Self {
+            max_snap_m: 250.0,
+            parkings_per_area: 3,
+            speed_model: SpeedModel::Tobler,
+            off_trail_factor: 0.6,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -49,6 +77,8 @@ pub enum ConfigError {
         "raster zooms must satisfy min_zoom <= max_zoom <= {MAX_RASTER_ZOOM} (got {min}..={max})"
     )]
     BadZoomRange { min: u8, max: u8 },
+    #[error("approach: {0}")]
+    BadApproach(&'static str),
 }
 
 impl AreaConfig {
@@ -83,6 +113,22 @@ impl AreaConfig {
                 min: min_zoom,
                 max: max_zoom,
             });
+        }
+        let a = self.approach;
+        if !(a.max_snap_m.is_finite() && a.max_snap_m > 0.0) {
+            return Err(ConfigError::BadApproach(
+                "max_snap_m must be a positive number",
+            ));
+        }
+        if a.parkings_per_area == 0 {
+            return Err(ConfigError::BadApproach(
+                "parkings_per_area must be at least 1",
+            ));
+        }
+        if !(a.off_trail_factor > 0.0 && a.off_trail_factor <= 1.0) {
+            return Err(ConfigError::BadApproach(
+                "off_trail_factor must be in (0, 1]",
+            ));
         }
         Ok(self)
     }
@@ -280,5 +326,40 @@ mod tests {
                 .parse::<AreaConfig>(),
             Err(ConfigError::Parse(_))
         ));
+    }
+
+    #[test]
+    fn approach_section_defaults_when_absent() {
+        let cfg: AreaConfig = VALID.parse().unwrap();
+        assert_eq!(cfg.approach, ApproachConfig::default());
+    }
+
+    #[test]
+    fn approach_section_overrides_and_validates() {
+        let with = |extra: &str| format!("{VALID}\n[approach]\n{extra}\n").parse::<AreaConfig>();
+        let cfg = with("max_snap_m = 100\nspeed_model = \"naismith\"").unwrap();
+        assert!((cfg.approach.max_snap_m - 100.0).abs() < f64::EPSILON);
+        assert_eq!(cfg.approach.speed_model, SpeedModel::Naismith);
+        assert_eq!(
+            cfg.approach.parkings_per_area, 3,
+            "unset fields keep defaults"
+        );
+        for bad in [
+            "max_snap_m = 0",
+            "max_snap_m = -5",
+            "parkings_per_area = 0",
+            "off_trail_factor = 0",
+            "off_trail_factor = 1.5",
+        ] {
+            assert!(
+                matches!(with(bad), Err(ConfigError::BadApproach(_))),
+                "{bad} should be rejected"
+            );
+        }
+        assert!(matches!(
+            with("speed_model = \"fast\""),
+            Err(ConfigError::Parse(_))
+        ));
+        assert!(matches!(with("bogus = 1"), Err(ConfigError::Parse(_))));
     }
 }

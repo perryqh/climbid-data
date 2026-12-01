@@ -174,3 +174,91 @@ fn openbeta_snapshot_and_offline_are_mutually_exclusive() {
         .unwrap();
     assert_eq!(out.status.code(), Some(2));
 }
+
+fn approaches_cmd(pack: &Path, extra: &[&str]) -> std::process::Output {
+    crag_pack()
+        .arg("approaches")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("--pack")
+        .arg(pack)
+        .arg("--osm")
+        .arg(repo_root().join("fixtures/osm/devils_lake.osm.pbf"))
+        .arg("--dem")
+        .arg(repo_root().join("fixtures/dem/devils_lake.tif"))
+        .args(extra)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn approaches_adds_trail_tables_and_geojson_to_a_pack() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("pack.db");
+    let built = crag_pack()
+        .arg("openbeta")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("-o")
+        .arg(&db)
+        .arg("--snapshot")
+        .arg(repo_root().join(SNAPSHOT))
+        .output()
+        .unwrap();
+    assert!(built.status.success());
+
+    let geojson = dir.path().join("approaches.geojson");
+    let out = approaches_cmd(&db, &["--geojson", geojson.to_str().unwrap()]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("trail graph:"), "{stderr}");
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("of 438 leaf areas"), "{stdout}");
+    assert!(stdout.contains("median"), "{stdout}");
+
+    assert_eq!(count(&db, "climb"), 2642, "openbeta tables untouched");
+    assert!(count(&db, "trail_edges") > 500);
+    assert_eq!(
+        rusqlite::Connection::open(&db)
+            .unwrap()
+            .query_row(
+                "SELECT count(DISTINCT area_uuid) FROM approaches",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+        438
+    );
+
+    let gj: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&geojson).unwrap()).unwrap();
+    assert_eq!(gj["type"], "FeatureCollection");
+    assert!(
+        gj["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["properties"]["kind"] == "approach")
+    );
+}
+
+#[test]
+fn approaches_needs_an_existing_pack() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = approaches_cmd(&dir.path().join("missing.db"), &[]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("opening"), "{stderr}");
+}
+
+#[test]
+fn approaches_on_a_db_without_areas_fails_clearly() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("empty.db");
+    rusqlite::Connection::open(&db)
+        .unwrap()
+        .execute_batch("CREATE TABLE unrelated (x)")
+        .unwrap();
+    let out = approaches_cmd(&db, &[]);
+    assert!(!out.status.success());
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("reading leaf areas"), "{stderr}");
+}
