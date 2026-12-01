@@ -4,12 +4,15 @@
 
 pub mod approach;
 pub mod bbox;
+pub mod build;
 pub mod config;
 pub mod dem;
 pub mod geo;
 pub mod openbeta;
 pub mod osm;
 pub mod packdb;
+pub mod pmtiles;
+pub mod tiles;
 pub mod trails;
 pub mod walking;
 

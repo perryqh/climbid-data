@@ -37,6 +37,10 @@ jobs:
           cargo run --locked -p crag-pack -- approaches areas/devils_lake.toml \
             --pack target/devils_lake.db --osm fixtures/osm/devils_lake.osm.pbf \
             --dem fixtures/dem/devils_lake.tif --geojson target/approaches.geojson
+          # The full pipeline, minus network tile fetching.
+          cargo run --locked -p crag-pack -- build areas/devils_lake.toml \
+            --out-dir target/pack --snapshot fixtures/openbeta/devils_lake.json --skip-tiles
+          cat target/pack/manifest.json
       - name: Upload approaches GeoJSON for spot checks
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4

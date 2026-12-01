@@ -3,10 +3,12 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use crag_pack_core::approach::{self, Outcome};
+use crag_pack_core::build::{self, BuildOptions};
 use crag_pack_core::dem::Dem;
 use crag_pack_core::openbeta::{
     self, AreaRow, AreaSource, AreaTree, DiskCache, HttpSource, MemorySource, RetryPolicy,
 };
+use crag_pack_core::tiles::{Endpoints, FetchPolicy, SourceSpec, TileCache};
 use crag_pack_core::trails::TrailGraph;
 use crag_pack_core::{AreaConfig, osm, packdb};
 
@@ -48,6 +50,37 @@ enum Command {
     /// Build the trail graph from OSM and elevation data, compute approaches
     /// from parking to every leaf area, and add them to a pack database
     /// written by `openbeta`.
+    /// Build a complete pack in one directory: `pack.db` (areas, climbs,
+    /// trails, approaches), one tile archive per basemap, and
+    /// `manifest.json`. Rebuilds reuse cached API responses and tiles.
+    Build {
+        /// Path to an area TOML file.
+        config: PathBuf,
+        /// Directory to write the pack into.
+        #[arg(short, long)]
+        out_dir: PathBuf,
+        /// Read `OpenBeta` areas from a snapshot file instead of the API.
+        #[arg(long)]
+        snapshot: Option<PathBuf>,
+        /// Use only cached API responses (no `OpenBeta` network access).
+        #[arg(long, conflicts_with = "snapshot")]
+        offline: bool,
+        /// Cache root for API responses (`openbeta/`) and tiles (`tiles/`).
+        #[arg(long, default_value = ".crag-pack-cache")]
+        cache_dir: PathBuf,
+        /// Leave out the basemap tiles.
+        #[arg(long)]
+        skip_tiles: bool,
+        /// Parallel tile downloads (all share one rate limit).
+        #[arg(long, default_value_t = 8)]
+        workers: usize,
+        /// OSM PBF; overrides the config's `[inputs] osm`.
+        #[arg(long)]
+        osm: Option<PathBuf>,
+        /// Elevation `GeoTIFF`; overrides the config's `[inputs] dem`.
+        #[arg(long)]
+        dem: Option<PathBuf>,
+    },
     Approaches {
         /// Path to an area TOML file.
         config: PathBuf,
@@ -69,6 +102,27 @@ enum Command {
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::CheckConfig { path } => check_config(&path),
+        Command::Build {
+            config,
+            out_dir,
+            snapshot,
+            offline,
+            cache_dir,
+            skip_tiles,
+            workers,
+            osm,
+            dem,
+        } => build_pack(
+            &config,
+            out_dir,
+            snapshot.as_deref(),
+            offline,
+            &cache_dir,
+            skip_tiles,
+            workers,
+            osm,
+            dem,
+        ),
         Command::Approaches {
             config,
             pack,
@@ -213,6 +267,86 @@ fn report_cache<S: AreaSource>(cache: &DiskCache<S>) {
     eprintln!("cache: {hits} hits, {misses} fetched");
 }
 
+#[allow(clippy::too_many_arguments)] // one per CLI flag
+fn build_pack(
+    config: &Path,
+    out_dir: PathBuf,
+    snapshot: Option<&Path>,
+    offline: bool,
+    cache_dir: &Path,
+    skip_tiles: bool,
+    workers: usize,
+    osm: Option<PathBuf>,
+    dem: Option<PathBuf>,
+) -> Result<()> {
+    let cfg = AreaConfig::load(config)?;
+    let osm = osm
+        .or_else(|| cfg.inputs.osm.clone())
+        .context("no OSM input: set [inputs] osm in the config or pass --osm")?;
+    let dem = dem
+        .or_else(|| cfg.inputs.dem.clone())
+        .context("no elevation input: set [inputs] dem in the config or pass --dem")?;
+    let openbeta_cache = cache_dir.join("openbeta");
+
+    let (mut source, openbeta_input): (Box<dyn AreaSource>, String) = if let Some(path) = snapshot {
+        let (sha, _) =
+            build::sha256_file(path).with_context(|| format!("reading {}", path.display()))?;
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        (
+            Box::new(MemorySource::from_snapshot(path)?),
+            format!("snapshot {name} sha256:{sha}"),
+        )
+    } else if offline {
+        (
+            Box::new(DiskCache::<HttpSource>::offline(&openbeta_cache)),
+            "api.openbeta.io responses from cache".into(),
+        )
+    } else {
+        let http = HttpSource::new(RetryPolicy::default())?.on_retry(|uuid, why, wait| {
+            eprintln!("  retrying {uuid} after {why}; waiting {wait:?}");
+        });
+        (
+            Box::new(DiskCache::new(&openbeta_cache, http)),
+            "api.openbeta.io responses from cache".into(),
+        )
+    };
+    let opts = BuildOptions {
+        out_dir,
+        osm,
+        dem,
+        openbeta_input,
+        tile_cache: TileCache::new(cache_dir.join("tiles")),
+        endpoints: Endpoints::default(),
+        fetch: FetchPolicy {
+            workers,
+            ..FetchPolicy::default()
+        },
+        skip_tiles,
+    };
+    let manifest = build::build(&cfg, source.as_mut(), &opts, &|line| eprintln!("{line}"))?;
+    let s = &manifest.stats;
+    println!(
+        "{}: {} areas, {} climbs, approaches for {} of {} leaf areas, {} files",
+        manifest.pack_id,
+        s.areas,
+        s.climbs,
+        s.areas_with_approach,
+        s.leaf_areas,
+        manifest.files.len()
+    );
+    for f in &manifest.files {
+        println!(
+            "  {:<18} {:>12} bytes  sha256:{}",
+            f.path,
+            f.bytes,
+            &f.sha256[..16]
+        );
+    }
+    Ok(())
+}
+
 fn check_config(path: &Path) -> Result<()> {
     let cfg = AreaConfig::load(path)?;
     let b = cfg.bbox;
@@ -225,9 +359,26 @@ fn check_config(path: &Path) -> Result<()> {
         b.north(),
         b.east()
     );
-    println!(
-        "  raster zooms:  {}..={}",
-        cfg.raster.min_zoom, cfg.raster.max_zoom
-    );
+    for (label, input) in [("osm", &cfg.inputs.osm), ("dem", &cfg.inputs.dem)] {
+        match input {
+            Some(p) if p.exists() => println!("  {label:<14} {}", p.display()),
+            Some(p) => println!("  {label:<14} {} (missing)", p.display()),
+            None => println!("  {label:<14} (not set)"),
+        }
+    }
+    for b in &cfg.basemaps {
+        let sources: Vec<String> = b
+            .sources
+            .iter()
+            .map(|s| {
+                let (lo, hi) = s.zooms();
+                match s {
+                    SourceSpec::UsgsXyz { service, .. } => format!("{service} z{lo}-{hi}"),
+                    SourceSpec::Naip { .. } => format!("NAIP z{lo}-{hi}"),
+                }
+            })
+            .collect();
+        println!("  basemap {:<6} {}", b.name, sources.join(", "));
+    }
     Ok(())
 }

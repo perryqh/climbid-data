@@ -9,9 +9,34 @@ west = -89.765
 north = 43.440
 east = -89.655
 
-[raster]
+# Local inputs, relative to this file. Refresh with scripts/fetch_fixtures.sh.
+[inputs]
+osm = "../fixtures/osm/devils_lake.osm.pbf"
+dem = "../fixtures/dem/devils_lake.tif"
+
+# Aerial imagery: USGS ImageryOnly through z16 (the XYZ service has no
+# higher zooms here), then NAIP for cliff-base detail. crag-map's bundled
+# pack used USGSImageryTopo, which The National Map has since retired.
+[[basemap]]
+name = "imagery"
+[[basemap.source]]
+kind = "usgs_xyz"
+service = "USGSImageryOnly"
 min_zoom = 13
+max_zoom = 16
+[[basemap.source]]
+kind = "naip"
+min_zoom = 17
 max_zoom = 18
+
+# Classic USGS topo with contours.
+[[basemap]]
+name = "topo"
+[[basemap.source]]
+kind = "usgs_xyz"
+service = "USGSTopo"
+min_zoom = 13
+max_zoom = 16
 
 # Optional; these are the defaults.
 [approach]
