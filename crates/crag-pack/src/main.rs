@@ -2,10 +2,13 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
+use crag_pack_core::approach::{self, Outcome};
+use crag_pack_core::dem::Dem;
 use crag_pack_core::openbeta::{
     self, AreaRow, AreaSource, AreaTree, DiskCache, HttpSource, MemorySource, RetryPolicy,
 };
-use crag_pack_core::{AreaConfig, packdb};
+use crag_pack_core::trails::TrailGraph;
+use crag_pack_core::{AreaConfig, osm, packdb};
 
 /// Build offline climbing packs (climbs, trail graph, approaches, tiles)
 /// from `OpenBeta`, OpenStreetMap and USGS data.
@@ -42,11 +45,37 @@ enum Command {
         #[arg(long, conflicts_with = "offline")]
         snapshot: Option<PathBuf>,
     },
+    /// Build the trail graph from OSM and elevation data, compute approaches
+    /// from parking to every leaf area, and add them to a pack database
+    /// written by `openbeta`.
+    Approaches {
+        /// Path to an area TOML file.
+        config: PathBuf,
+        /// Pack database to update (must already hold the area table).
+        #[arg(long)]
+        pack: PathBuf,
+        /// OSM PBF covering the area's bbox.
+        #[arg(long)]
+        osm: PathBuf,
+        /// Float32 elevation `GeoTIFF` (EPSG:4326) covering the bbox.
+        #[arg(long)]
+        dem: PathBuf,
+        /// Also write the approaches as `GeoJSON`, for checking on a map.
+        #[arg(long)]
+        geojson: Option<PathBuf>,
+    },
 }
 
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::CheckConfig { path } => check_config(&path),
+        Command::Approaches {
+            config,
+            pack,
+            osm,
+            dem,
+            geojson,
+        } => approaches(&config, &pack, &osm, &dem, geojson.as_deref()),
         Command::Openbeta {
             config,
             out,
@@ -83,6 +112,83 @@ fn main() -> Result<()> {
             Ok(())
         }
     }
+}
+
+fn approaches(
+    config: &Path,
+    pack: &Path,
+    osm_path: &Path,
+    dem_path: &Path,
+    geojson: Option<&Path>,
+) -> Result<()> {
+    let cfg = AreaConfig::load(config)?;
+    let mut conn =
+        rusqlite::Connection::open_with_flags(pack, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
+            .with_context(|| format!("opening {}", pack.display()))?;
+    let areas = packdb::leaf_areas(&conn)
+        .with_context(|| format!("reading leaf areas from {}", pack.display()))?;
+    let dem = Dem::load(dem_path)?;
+    let extract = osm::read(osm_path)?;
+    let graph = TrailGraph::build(&extract, &cfg.bbox, &dem, cfg.approach.speed_model);
+    let components = graph.component.iter().max().map_or(0, |c| c + 1);
+    eprintln!(
+        "trail graph: {} nodes, {} edges, {} components; {} parking lots in OSM",
+        graph.nodes.len(),
+        graph.edges.len(),
+        components,
+        extract.parkings.len()
+    );
+
+    let plan = approach::plan(
+        &graph,
+        &dem,
+        &cfg.approach,
+        &cfg.bbox,
+        &areas,
+        &extract.parkings,
+    );
+    packdb::write_trails(&mut conn, &graph, &plan)?;
+    if let Some(path) = geojson {
+        std::fs::write(path, approach::to_geojson(&plan).to_string())
+            .with_context(|| format!("writing {}", path.display()))?;
+    }
+
+    let mut minutes: Vec<f64> = Vec::new();
+    let (mut no_trail, mut no_route) = (0, 0);
+    for (_, outcome) in &plan.results {
+        match outcome {
+            Outcome::Found(list) => minutes.push(list[0].seconds / 60.0),
+            Outcome::NoTrailNearby => no_trail += 1,
+            Outcome::NoRoute => no_route += 1,
+        }
+    }
+    minutes.sort_by(f64::total_cmp);
+    let pct = |p: f64| {
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            clippy::cast_precision_loss
+        )]
+        minutes
+            .get(((minutes.len() as f64 - 1.0) * p).round() as usize)
+            .copied()
+            .unwrap_or(f64::NAN)
+    };
+    println!(
+        "approaches for {} of {} leaf areas ({no_trail} no trail within {} m, {no_route} no route)",
+        minutes.len(),
+        plan.results.len(),
+        cfg.approach.max_snap_m
+    );
+    if !minutes.is_empty() {
+        println!(
+            "best walk, minutes: median {:.0}, 90th percentile {:.0}, max {:.0}",
+            pct(0.5),
+            pct(0.9),
+            pct(1.0)
+        );
+    }
+    Ok(())
 }
 
 fn walk(src: &mut impl AreaSource, cfg: &AreaConfig) -> Result<AreaTree> {

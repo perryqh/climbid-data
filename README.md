@@ -11,8 +11,8 @@ to every crag.
 Built to feed [Crag Atlas](https://github.com/perryqh/crag-map), an offline
 Android climbing map.
 
-> Status: early. OpenBeta ingest works and matches crag-map's Python exporter
-> row for row; approach routing and tile packing are next.
+> Status: early. OpenBeta ingest (matching crag-map's Python exporter row for
+> row) and approach routing work; tile packing is next.
 
 ## Layout
 
@@ -22,7 +22,7 @@ Android climbing map.
 | `crates/crag-pack` | CLI over the library |
 | `areas/` | One TOML config per area (OpenBeta root, bbox, raster zooms) |
 | `fixtures/` | Small real inputs for offline tests, see [fixtures/README.md](fixtures/README.md) |
-| `scripts/` | Fixture fetching and the Python parity reference |
+| `scripts/` | Fixture fetching, the Python parity reference, and an SVG renderer for spot-checking approaches |
 
 ## Usage
 
@@ -39,10 +39,36 @@ crag-pack openbeta areas/devils_lake.toml -o devils_lake.db
 crag-pack openbeta areas/devils_lake.toml -o devils_lake.db --offline
 crag-pack openbeta areas/devils_lake.toml -o devils_lake.db \
     --snapshot fixtures/openbeta/devils_lake.json
+
+# Build the trail graph and compute approaches from parking to every leaf
+# area, adding them to the pack (--geojson writes them for a map viewer too)
+crag-pack approaches areas/devils_lake.toml --pack devils_lake.db \
+    --osm fixtures/osm/devils_lake.osm.pbf --dem fixtures/dem/devils_lake.tif \
+    --geojson approaches.geojson
 ```
 
 `pack.db` uses the same `area` / `climb` / `climb_fts` / `pack_meta` schema as
-Crag Atlas's Room database, so the app can use it as-is.
+Crag Atlas's Room database, so the app can use it as-is. `approaches` adds:
+
+| Table | Contents |
+| --- | --- |
+| `trail_nodes`, `trail_edges` | The routable graph from OSM walkable ways: per-edge length, elevation gain and loss, and walking time in each direction; geometry as an encoded polyline |
+| `pois` | Public parking lots inside the bbox |
+| `approaches` | Up to `parkings_per_area` best walks per leaf area from distinct lots: length, off-trail meters, gain, loss, estimated minutes, geometry. One `status` row (`no_trail_nearby` / `no_route`) for areas with none |
+
+### How approaches are computed
+
+1. **Graph:** walkable OSM ways (trails, plus public roads up to `primary`; not
+   motorways, trunk roads, or ways closed to pedestrians) are trimmed to the
+   bbox and split where they meet. Elevation is sampled from the DEM every
+   10 m, and each edge gets a walking time in both directions.
+2. **Snapping:** areas and parking lots attach to the nearest edge segment (an
+   R-tree), within `max_snap_m`. The connecting stretch is costed as
+   off-trail walking. Areas only snap to trails that some lot connects to.
+3. **Search:** one Dijkstra search per area, outward over reversed edge costs,
+   gives the walking time *to* the area from every node, and so from every lot.
+4. **Time model:** Tobler's hiking function (default) or Naismith's rule, set in
+   the area config's `[approach]` section.
 
 ## Development
 

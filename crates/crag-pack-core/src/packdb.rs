@@ -10,7 +10,10 @@ use std::path::Path;
 
 use rusqlite::{Connection, params};
 
+use crate::approach::{LeafArea, Outcome, Plan};
+use crate::geo::encode_polyline;
 use crate::openbeta::AreaTree;
+use crate::trails::TrailGraph;
 
 const SCHEMA: &str = "
 CREATE TABLE area (
@@ -148,6 +151,200 @@ pub fn write_to(conn: &mut Connection, tree: &AreaTree) -> Result<(), PackDbErro
     tx.execute(
         "INSERT INTO pack_meta (key, value) VALUES ('root_uuid', ?1)",
         [&tree.root_uuid],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+const TRAIL_SCHEMA: &str = "
+DROP TABLE IF EXISTS trail_nodes;
+DROP TABLE IF EXISTS trail_edges;
+DROP TABLE IF EXISTS pois;
+DROP TABLE IF EXISTS approaches;
+
+CREATE TABLE trail_nodes (
+  id          INTEGER NOT NULL PRIMARY KEY,
+  osm_node_id INTEGER NOT NULL,
+  lat         REAL NOT NULL,
+  lng         REAL NOT NULL,
+  ele_m       REAL
+);
+
+CREATE TABLE trail_edges (
+  id          INTEGER NOT NULL PRIMARY KEY,
+  from_node   INTEGER NOT NULL,
+  to_node     INTEGER NOT NULL,
+  osm_way_id  INTEGER NOT NULL,
+  highway     TEXT NOT NULL,
+  sac_scale   TEXT,
+  surface     TEXT,
+  length_m    REAL NOT NULL,
+  gain_m      REAL NOT NULL,
+  loss_m      REAL NOT NULL,
+  time_fwd_s  REAL NOT NULL,
+  time_rev_s  REAL NOT NULL,
+  geometry    TEXT NOT NULL
+);
+
+CREATE TABLE pois (
+  id       INTEGER NOT NULL PRIMARY KEY,
+  kind     TEXT NOT NULL,
+  name     TEXT,
+  lat      REAL NOT NULL,
+  lng      REAL NOT NULL,
+  osm_type TEXT NOT NULL,
+  osm_id   INTEGER NOT NULL
+);
+
+CREATE TABLE approaches (
+  area_uuid   TEXT NOT NULL,
+  rank        INTEGER NOT NULL,
+  status      TEXT NOT NULL,
+  poi_id      INTEGER,
+  length_m    REAL,
+  off_trail_m REAL,
+  gain_m      REAL,
+  loss_m      REAL,
+  est_minutes REAL,
+  geometry    TEXT,
+  PRIMARY KEY(area_uuid, rank)
+);
+";
+
+/// SQLite integers are i64; graph and list indices always fit.
+fn sql_id(i: usize) -> i64 {
+    i64::try_from(i).expect("index fits in i64")
+}
+
+/// Leaf areas (areas with climbs) that have coordinates, in tree order.
+///
+/// # Errors
+/// Returns an error if the `area` table is missing or unreadable.
+pub fn leaf_areas(conn: &Connection) -> Result<Vec<LeafArea>, PackDbError> {
+    let mut stmt = conn.prepare(
+        "SELECT uuid, name, lat, lng FROM area
+         WHERE is_leaf = 1 AND lat IS NOT NULL AND lng IS NOT NULL ORDER BY rowid",
+    )?;
+    let rows = stmt.query_map([], |r| {
+        Ok(LeafArea {
+            uuid: r.get(0)?,
+            name: r.get(1)?,
+            lat: r.get(2)?,
+            lon: r.get(3)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// Writes the trail graph, parking POIs and approaches, replacing any from
+/// an earlier run, in one transaction. Geometries are encoded polylines.
+///
+/// # Errors
+/// Returns an error if any SQL fails; nothing is committed in that case.
+pub fn write_trails(
+    conn: &mut Connection,
+    graph: &TrailGraph,
+    plan: &Plan,
+) -> Result<(), PackDbError> {
+    let tx = conn.transaction()?;
+    tx.execute_batch(TRAIL_SCHEMA)?;
+    {
+        let mut node = tx.prepare(
+            "INSERT INTO trail_nodes (id, osm_node_id, lat, lng, ele_m)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+        )?;
+        for (i, n) in graph.nodes.iter().enumerate() {
+            node.execute(params![
+                sql_id(i),
+                n.osm_id,
+                n.point.lat,
+                n.point.lon,
+                n.ele_m
+            ])?;
+        }
+        let mut edge = tx.prepare(
+            "INSERT INTO trail_edges (id, from_node, to_node, osm_way_id, highway, sac_scale,
+               surface, length_m, gain_m, loss_m, time_fwd_s, time_rev_s, geometry)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+        )?;
+        for (i, e) in graph.edges.iter().enumerate() {
+            let t = e.total();
+            let pts: Vec<_> = e.points.iter().map(|p| (p.lat, p.lon)).collect();
+            edge.execute(params![
+                sql_id(i),
+                e.from,
+                e.to,
+                e.osm_way_id,
+                e.highway,
+                e.sac_scale,
+                e.surface,
+                t.len_m,
+                t.gain_m,
+                t.loss_m,
+                t.t_fwd_s,
+                t.t_rev_s,
+                encode_polyline(&pts)
+            ])?;
+        }
+        let mut poi = tx.prepare(
+            "INSERT INTO pois (id, kind, name, lat, lng, osm_type, osm_id)
+             VALUES (?1, 'parking', ?2, ?3, ?4, ?5, ?6)",
+        )?;
+        for (i, p) in plan.pois.iter().enumerate() {
+            poi.execute(params![
+                sql_id(i),
+                p.name,
+                p.lat,
+                p.lon,
+                p.osm_type.as_str(),
+                p.osm_id
+            ])?;
+        }
+        let mut approach = tx.prepare(
+            "INSERT INTO approaches (area_uuid, rank, status, poi_id, length_m, off_trail_m,
+               gain_m, loss_m, est_minutes, geometry)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+        )?;
+        for (area, outcome) in &plan.results {
+            if let Outcome::Found(list) = outcome {
+                for (rank, a) in list.iter().enumerate() {
+                    approach.execute(params![
+                        area.uuid,
+                        sql_id(rank + 1),
+                        outcome.status(),
+                        sql_id(a.poi),
+                        a.length_m,
+                        a.off_trail_m,
+                        a.gain_m,
+                        a.loss_m,
+                        a.seconds / 60.0,
+                        encode_polyline(&a.geometry)
+                    ])?;
+                }
+            } else {
+                // One row per area either way, so a missing approach is
+                // explicit rather than an absent row.
+                approach.execute(params![
+                    area.uuid,
+                    1,
+                    outcome.status(),
+                    None::<i64>,
+                    None::<f64>,
+                    None::<f64>,
+                    None::<f64>,
+                    None::<f64>,
+                    None::<f64>,
+                    None::<String>
+                ])?;
+            }
+        }
+    }
+    // Trail tables derive from OpenStreetMap (ODbL), so the pack carries
+    // the attribution with it.
+    tx.execute(
+        "INSERT OR REPLACE INTO pack_meta (key, value)
+         VALUES ('osm_attribution', ?1)",
+        ["\u{a9} OpenStreetMap contributors, ODbL 1.0"],
     )?;
     tx.commit()?;
     Ok(())
