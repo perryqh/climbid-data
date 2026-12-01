@@ -321,3 +321,44 @@ fn build_without_inputs_explains_what_is_missing() {
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(stderr.contains("no OSM input"), "{stderr}");
 }
+
+#[test]
+fn export_web_writes_the_demo_data() {
+    let dir = tempfile::tempdir().unwrap();
+    let pack = dir.path().join("pack");
+    let built = crag_pack()
+        .arg("build")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("-o")
+        .arg(&pack)
+        .arg("--snapshot")
+        .arg(repo_root().join(SNAPSHOT))
+        .arg("--skip-tiles")
+        .output()
+        .unwrap();
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let data = dir.path().join("site/data");
+    let out = crag_pack()
+        .arg("export-web")
+        .arg(&pack)
+        .arg("-o")
+        .arg(&data)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("438 areas"), "{stdout}");
+    for name in ["pack.geojson", "areas.json", "pack.json"] {
+        let text = std::fs::read_to_string(data.join(name)).unwrap();
+        serde_json::from_str::<serde_json::Value>(&text).unwrap();
+    }
+}

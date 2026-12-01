@@ -15,6 +15,7 @@ pub mod pmtiles;
 pub mod tiles;
 pub mod trails;
 pub mod walking;
+pub mod web;
 
 pub use bbox::Bbox;
 pub use config::AreaConfig;
