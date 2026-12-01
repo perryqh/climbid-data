@@ -1,15 +1,26 @@
 //! Reads the parts of an OSM PBF file that approach routing needs: walkable
-//! ways and parking.
+//! ways and parking, near an area.
 //!
-//! Two streaming passes keep memory proportional to what is kept, not to
-//! the file: the first collects matching ways (and parking nodes) plus the
-//! set of node ids they reference; the second looks up coordinates for just
-//! those nodes.
+//! Memory is proportional to what is kept, not to the file, so a statewide
+//! extract costs little more than a park-sized clip. With a bbox, three
+//! streaming passes:
+//!
+//! 1. ids of the nodes inside the bbox (a small set);
+//! 2. walkable ways and parking areas that touch one of those nodes, plus
+//!    parking nodes inside the bbox;
+//! 3. coordinates for just the nodes those ways reference, including the
+//!    ones outside the bbox, so ways stay whole.
+//!
+//! Each pass decodes the file's blocks in parallel (rayon) and merges
+//! per-block results; output is sorted so it doesn't depend on thread timing.
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use osmpbf::{Element, ElementReader};
+use osmpbf::{BlobDecode, BlobReader, Element};
+use rayon::iter::{ParallelBridge, ParallelIterator};
+
+use crate::bbox::Bbox;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct WalkableWay {
@@ -136,82 +147,177 @@ pub struct OsmError {
     source: osmpbf::Error,
 }
 
-/// Reads walkable ways and public parking from a PBF file.
-///
-/// # Errors
-/// Returns an error if the file cannot be read or decoded.
-pub fn read(path: &Path) -> Result<OsmExtract, OsmError> {
+/// Runs `visit` over every element of the file, one accumulator per block,
+/// blocks decoded in parallel, then merges the accumulators.
+fn scan<T, V, M>(path: &Path, visit: V, merge: M) -> Result<T, OsmError>
+where
+    T: Default + Send,
+    V: Fn(&mut T, Element) + Sync,
+    M: Fn(T, T) -> T + Sync,
+{
     let err = |source| OsmError {
         path: path.display().to_string(),
         source,
     };
-    let mut ex = OsmExtract::default();
-    // Parking areas: (way id, name, refs); positioned after pass 2.
-    let mut parking_ways: Vec<(i64, Option<String>, Vec<i64>)> = Vec::new();
-    let parking_node = |ex: &mut OsmExtract, id, lat, lon, tags: &Tags| {
-        if tags.is_public_parking() {
-            ex.parkings.push(Parking {
-                osm_type: OsmType::Node,
-                osm_id: id,
-                name: tags.name.map(str::to_owned),
-                lat,
-                lon,
-            });
-        }
-    };
-
-    ElementReader::from_path(path)
+    BlobReader::from_path(path)
         .map_err(err)?
-        .for_each(|element| match element {
-            Element::Node(n) => {
-                parking_node(&mut ex, n.id(), n.lat(), n.lon(), &Tags::from(n.tags()));
-            }
-            Element::DenseNode(n) => {
-                parking_node(&mut ex, n.id(), n.lat(), n.lon(), &Tags::from(n.tags()));
-            }
-            Element::Way(w) => {
-                let tags = Tags::from(w.tags());
-                if let Some(highway) = tags.walkable_highway() {
-                    ex.ways.push(WalkableWay {
-                        id: w.id(),
-                        refs: w.refs().collect(),
-                        highway: highway.to_owned(),
-                        sac_scale: tags.sac_scale.map(str::to_owned),
-                        surface: tags.surface.map(str::to_owned),
-                    });
-                } else if tags.is_public_parking() {
-                    parking_ways.push((w.id(), tags.name.map(str::to_owned), w.refs().collect()));
+        .par_bridge()
+        .map(|blob| {
+            let mut acc = T::default();
+            if let BlobDecode::OsmData(block) = blob?.decode()? {
+                for element in block.elements() {
+                    visit(&mut acc, element);
                 }
             }
-            Element::Relation(_) => {}
+            Ok(acc)
         })
-        .map_err(err)?;
+        .try_reduce(T::default, |a, b| Ok(merge(a, b)))
+        .map_err(err)
+}
 
-    let wanted: HashSet<i64> = ex
+#[derive(Default)]
+struct Kept {
+    ways: Vec<WalkableWay>,
+    parking_nodes: Vec<Parking>,
+    /// Parking areas: (way id, name, refs); positioned after the coordinate pass.
+    parking_ways: Vec<(i64, Option<String>, Vec<i64>)>,
+}
+
+impl Kept {
+    fn merge(mut self, other: Kept) -> Kept {
+        self.ways.extend(other.ways);
+        self.parking_nodes.extend(other.parking_nodes);
+        self.parking_ways.extend(other.parking_ways);
+        self
+    }
+}
+
+fn node_coords(element: &Element) -> Option<(i64, f64, f64)> {
+    match element {
+        Element::Node(n) => Some((n.id(), n.lat(), n.lon())),
+        Element::DenseNode(n) => Some((n.id(), n.lat(), n.lon())),
+        _ => None,
+    }
+}
+
+/// Pass 1: ids of the nodes inside `bbox`.
+fn nodes_inside(path: &Path, bbox: &Bbox) -> Result<HashSet<i64>, OsmError> {
+    scan(
+        path,
+        |set: &mut HashSet<i64>, element| {
+            if let Some((id, lat, lon)) = node_coords(&element)
+                && bbox.contains(lat, lon)
+            {
+                set.insert(id);
+            }
+        },
+        |mut a, b| {
+            a.extend(b);
+            a
+        },
+    )
+}
+
+/// Pass 2: walkable ways and parking areas touching the area (all of them
+/// when `inside` is `None`), and parking nodes inside it. Sorted by id.
+fn keep(path: &Path, inside: Option<&HashSet<i64>>) -> Result<Kept, OsmError> {
+    let touches = |refs: &[i64]| inside.is_none_or(|set| refs.iter().any(|r| set.contains(r)));
+    let mut kept: Kept = scan(
+        path,
+        |kept: &mut Kept, element| {
+            if let Some((id, lat, lon)) = node_coords(&element) {
+                let tags = match &element {
+                    Element::Node(n) => Tags::from(n.tags()),
+                    Element::DenseNode(n) => Tags::from(n.tags()),
+                    _ => return,
+                };
+                if tags.is_public_parking() && inside.is_none_or(|set| set.contains(&id)) {
+                    kept.parking_nodes.push(Parking {
+                        osm_type: OsmType::Node,
+                        osm_id: id,
+                        name: tags.name.map(str::to_owned),
+                        lat,
+                        lon,
+                    });
+                }
+                return;
+            }
+            let Element::Way(w) = element else { return };
+            let tags = Tags::from(w.tags());
+            let walkable = tags.walkable_highway();
+            if walkable.is_none() && !tags.is_public_parking() {
+                return;
+            }
+            let refs: Vec<i64> = w.refs().collect();
+            if !touches(&refs) {
+                return;
+            }
+            if let Some(highway) = walkable {
+                kept.ways.push(WalkableWay {
+                    id: w.id(),
+                    refs,
+                    highway: highway.to_owned(),
+                    sac_scale: tags.sac_scale.map(str::to_owned),
+                    surface: tags.surface.map(str::to_owned),
+                });
+            } else {
+                kept.parking_ways
+                    .push((w.id(), tags.name.map(str::to_owned), refs));
+            }
+        },
+        Kept::merge,
+    )?;
+    // Blocks finish in any order; sort so the graph (and the pack) don't
+    // depend on thread timing.
+    kept.ways.sort_by_key(|w| w.id);
+    kept.parking_ways.sort_by_key(|p| p.0);
+    kept.parking_nodes.sort_by_key(|p| p.osm_id);
+    Ok(kept)
+}
+
+/// Pass 3: coordinates of the `wanted` nodes.
+fn coords(path: &Path, wanted: &HashSet<i64>) -> Result<HashMap<i64, (f64, f64)>, OsmError> {
+    scan(
+        path,
+        |map: &mut HashMap<i64, (f64, f64)>, element| {
+            if let Some((id, lat, lon)) = node_coords(&element)
+                && wanted.contains(&id)
+            {
+                map.insert(id, (lat, lon));
+            }
+        },
+        |mut a, b| {
+            a.extend(b);
+            a
+        },
+    )
+}
+
+/// Reads walkable ways and public parking from a PBF file. With a `bbox`,
+/// only ways touching it (kept whole) and parking inside it.
+///
+/// # Errors
+/// Returns an error if the file cannot be read or decoded.
+pub fn read(path: &Path, bbox: Option<&Bbox>) -> Result<OsmExtract, OsmError> {
+    let inside = bbox.map(|b| nodes_inside(path, b)).transpose()?;
+    let kept = keep(path, inside.as_ref())?;
+    drop(inside);
+    let wanted: HashSet<i64> = kept
         .ways
         .iter()
         .flat_map(|w| w.refs.iter().copied())
         .chain(
-            parking_ways
+            kept.parking_ways
                 .iter()
                 .flat_map(|(_, _, refs)| refs.iter().copied()),
         )
         .collect();
-    let mut keep = |id: i64, lat: f64, lon: f64| {
-        if wanted.contains(&id) {
-            ex.nodes.insert(id, (lat, lon));
-        }
+    let mut ex = OsmExtract {
+        nodes: coords(path, &wanted)?,
+        ways: kept.ways,
+        parkings: kept.parking_nodes,
     };
-    ElementReader::from_path(path)
-        .map_err(err)?
-        .for_each(|element| match element {
-            Element::Node(n) => keep(n.id(), n.lat(), n.lon()),
-            Element::DenseNode(n) => keep(n.id(), n.lat(), n.lon()),
-            _ => {}
-        })
-        .map_err(err)?;
-
-    for (id, name, refs) in parking_ways {
+    for (id, name, refs) in kept.parking_ways {
         if let Some((lat, lon)) = centroid(&refs, &ex.nodes) {
             ex.parkings.push(Parking {
                 osm_type: OsmType::Way,
@@ -299,7 +405,7 @@ mod tests {
     fn reads_the_devils_lake_fixture() {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/osm/devils_lake.osm.pbf");
-        let ex = read(&path).unwrap();
+        let ex = read(&path, None).unwrap();
         assert!(ex.ways.len() > 500, "{} walkable ways", ex.ways.len());
         assert!(ex.ways.iter().all(|w| w.highway != "motorway"));
         assert!(ex.parkings.len() > 30, "{} parkings", ex.parkings.len());
@@ -310,5 +416,58 @@ mod tests {
             .filter(|id| !ex.nodes.contains_key(id))
             .count();
         assert_eq!(missing, 0, "ways reference nodes we didn't keep");
+    }
+
+    #[test]
+    fn a_bbox_keeps_only_nearby_ways_but_keeps_them_whole() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/osm/devils_lake.osm.pbf");
+        let all = read(&path, None).unwrap();
+        // A small box around the south shore.
+        let b = Bbox::new(43.405, -89.74, 43.415, -89.71).unwrap();
+        let near = read(&path, Some(&b)).unwrap();
+        assert!(
+            near.ways.len() < all.ways.len() / 2,
+            "{} of {}",
+            near.ways.len(),
+            all.ways.len()
+        );
+        assert!(
+            near.ways.len() > 20,
+            "only {} ways near the south shore",
+            near.ways.len()
+        );
+        for w in &near.ways {
+            assert!(
+                w.refs.iter().any(|r| {
+                    let (lat, lon) = near.nodes[r];
+                    b.contains(lat, lon)
+                }),
+                "way {} doesn't touch the bbox",
+                w.id
+            );
+            assert!(
+                w.refs.iter().all(|r| near.nodes.contains_key(r)),
+                "way {} incomplete",
+                w.id
+            );
+        }
+        assert!(
+            near.parkings
+                .iter()
+                .all(|p| b.contains(p.lat, p.lon) || p.osm_type == OsmType::Way)
+        );
+    }
+
+    #[test]
+    fn reading_is_deterministic_despite_parallel_decoding() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/osm/devils_lake.osm.pbf");
+        let first = read(&path, None).unwrap();
+        for _ in 0..3 {
+            let again = read(&path, None).unwrap();
+            assert_eq!(again.ways, first.ways);
+            assert_eq!(again.parkings, first.parkings);
+        }
     }
 }

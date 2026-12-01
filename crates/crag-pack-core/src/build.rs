@@ -223,7 +223,7 @@ fn add_trails(
 ) -> Result<TrailCounts, BuildError> {
     log("Trails: reading OSM and elevation");
     let dem = Dem::load(&opts.dem)?;
-    let extract = osm::read(&opts.osm)?;
+    let extract = osm::read(&opts.osm, Some(&cfg.bbox))?;
     let graph = TrailGraph::build(&extract, &cfg.bbox, &dem, cfg.approach.speed_model);
     let mut conn = Connection::open(db_path).map_err(PackDbError::from)?;
     let areas = packdb::leaf_areas(&conn)?;

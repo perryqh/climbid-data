@@ -39,7 +39,11 @@ fn fixture() -> &'static Fixture {
     F.get_or_init(|| {
         let cfg = AreaConfig::load(&repo_path("areas/devils_lake.toml")).unwrap();
         let dem = Dem::load(&repo_path("fixtures/dem/devils_lake.tif")).unwrap();
-        let extract = osm::read(&repo_path("fixtures/osm/devils_lake.osm.pbf")).unwrap();
+        let extract = osm::read(
+            &repo_path("fixtures/osm/devils_lake.osm.pbf"),
+            Some(&cfg.bbox),
+        )
+        .unwrap();
         let graph = TrailGraph::build(&extract, &cfg.bbox, &dem, cfg.approach.speed_model);
         let mut src =
             MemorySource::from_snapshot(&repo_path("fixtures/openbeta/devils_lake.json")).unwrap();
