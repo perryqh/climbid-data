@@ -172,7 +172,7 @@ pub struct AreaTree {
 /// Fails on the first area that cannot be fetched, or if an area is reached
 /// twice.
 pub fn walk(
-    source: &mut impl AreaSource,
+    source: &mut (impl AreaSource + ?Sized),
     root: &str,
     mut on_area: impl FnMut(&AreaRow),
 ) -> Result<AreaTree, OpenBetaError> {

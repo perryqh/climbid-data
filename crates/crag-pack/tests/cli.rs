@@ -262,3 +262,62 @@ fn approaches_on_a_db_without_areas_fails_clearly() {
     let stderr = String::from_utf8(out.stderr).unwrap();
     assert!(stderr.contains("reading leaf areas"), "{stderr}");
 }
+
+#[test]
+fn build_writes_a_pack_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let out_dir = dir.path().join("pack");
+    let out = crag_pack()
+        .arg("build")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("--out-dir")
+        .arg(&out_dir)
+        .arg("--snapshot")
+        .arg(repo_root().join(SNAPSHOT))
+        .arg("--cache-dir")
+        .arg(dir.path().join("cache"))
+        .arg("--skip-tiles")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("Tiles: skipped"), "{stderr}");
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        stdout.contains("devils_lake: 529 areas, 2642 climbs"),
+        "{stdout}"
+    );
+
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(out_dir.join("manifest.json")).unwrap())
+            .unwrap();
+    assert_eq!(manifest["files"][0]["path"], "pack.db");
+    assert!(
+        manifest["inputs"]["openbeta"]
+            .as_str()
+            .unwrap()
+            .starts_with("snapshot devils_lake.json sha256:")
+    );
+    assert!(count(&out_dir.join("pack.db"), "approaches") > 400);
+}
+
+#[test]
+fn build_without_inputs_explains_what_is_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("x.toml");
+    let text = std::fs::read_to_string(repo_root().join("areas/devils_lake.toml")).unwrap();
+    let start = text.find("[inputs]").unwrap();
+    let end = text[start..].find("\n\n").unwrap() + start;
+    std::fs::write(&config, format!("{}{}", &text[..start], &text[end..])).unwrap();
+    let out = crag_pack()
+        .arg("build")
+        .arg(&config)
+        .args(["-o", dir.path().join("p").to_str().unwrap(), "--skip-tiles"])
+        .arg("--snapshot")
+        .arg(repo_root().join(SNAPSHOT))
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("no OSM input"), "{stderr}");
+}

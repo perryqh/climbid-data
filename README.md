@@ -11,8 +11,9 @@ to every crag.
 Built to feed [Crag Atlas](https://github.com/perryqh/crag-map), an offline
 Android climbing map.
 
-> Status: early. OpenBeta ingest (matching crag-map's Python exporter row for
-> row) and approach routing work; tile packing is next.
+> Status: the full pipeline works end to end: OpenBeta ingest (matching
+> crag-map's Python exporter row for row), approach routing, and raster
+> basemaps packed as PMTiles, built by one command.
 
 ## Layout
 
@@ -25,6 +26,19 @@ Android climbing map.
 | `scripts/` | Fixture fetching, the Python parity reference, and an SVG renderer for spot-checking approaches |
 
 ## Usage
+
+```sh
+# Build a complete pack: pack.db, one .pmtiles per basemap, manifest.json.
+# Inputs come from the area config; API responses and tiles are cached
+# under .crag-pack-cache, so rebuilds are fast and work offline.
+crag-pack build areas/devils_lake.toml --out-dir packs/devils_lake
+
+# Same, from the checked-in OpenBeta snapshot and without fetching tiles
+crag-pack build areas/devils_lake.toml --out-dir packs/devils_lake \
+    --snapshot fixtures/openbeta/devils_lake.json --skip-tiles
+```
+
+The steps can also run one at a time:
 
 ```sh
 # Validate an area config
@@ -55,6 +69,30 @@ Crag Atlas's Room database, so the app can use it as-is. `approaches` adds:
 | `trail_nodes`, `trail_edges` | The routable graph from OSM walkable ways: per-edge length, elevation gain and loss, and walking time in each direction; geometry as an encoded polyline |
 | `pois` | Public parking lots inside the bbox |
 | `approaches` | Up to `parkings_per_area` best walks per leaf area from distinct lots: length, off-trail meters, gain, loss, estimated minutes, geometry. One `status` row (`no_trail_nearby` / `no_route`) for areas with none |
+
+### The pack
+
+```text
+pack.db           areas, climbs, search index, trail graph, approaches
+imagery.pmtiles   one PMTiles v3 archive per configured basemap
+topo.pmtiles
+manifest.json     inputs (with checksums), files (with checksums), stats, attribution
+```
+
+Builds are reproducible: the same inputs (snapshot or cached API responses,
+OSM and DEM files, cached tiles) produce byte-identical files, so the
+manifest's checksums match too. Nothing records the build time.
+
+Basemaps are configured per area as `[[basemap]]` entries, each with one or
+more sources by zoom range: USGS National Map XYZ services (`usgs_xyz`) and
+NAIP imagery (`naip`). Tiles are fetched in parallel under one shared rate
+limit (20 requests/second by default), with retries, into a cache that also
+records tiles the server confirmed missing. A build stops if tiles fail to
+download (rerun to retry just those) or if a source returns no tiles at all.
+
+The PMTiles writer is implemented here (Hilbert tile ids, varint
+directories, leaf directories, deduplication, run-length encoding), and the
+tests check its output with an independent reader, the `pmtiles` crate.
 
 ### How approaches are computed
 
