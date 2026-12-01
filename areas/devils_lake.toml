@@ -1,0 +1,14 @@
+# Devils Lake State Park, WI. Same root and bbox the crag-map Python tools use.
+name = "Devils Lake"
+slug = "devils_lake"
+openbeta_root = "bf4481e8-d698-5b5f-a46d-81f807c26d7d"
+
+[bbox]
+south = 43.385
+west = -89.765
+north = 43.440
+east = -89.655
+
+[raster]
+min_zoom = 13
+max_zoom = 18

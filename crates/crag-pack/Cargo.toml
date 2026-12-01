@@ -1,0 +1,16 @@
+[package]
+name = "crag-pack"
+description = "CLI for building offline climbing packs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+crag-pack-core = { version = "0.1.0", path = "../crag-pack-core" }
+
+[lints]
+workspace = true

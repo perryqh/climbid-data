@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["crates/crag-pack-core", "crates/crag-pack"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/perryqh/crag-pack"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }

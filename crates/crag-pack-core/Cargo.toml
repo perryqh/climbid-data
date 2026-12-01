@@ -1,0 +1,16 @@
+[package]
+name = "crag-pack-core"
+description = "Build offline climbing packs (climbs, trail graph, approaches, tiles) from OpenBeta, OSM and USGS data"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+thiserror = "2.0.21"
+toml = "1.2.3"
+
+[lints]
+workspace = true
