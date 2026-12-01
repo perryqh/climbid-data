@@ -11,7 +11,7 @@ to every crag.
 Built to feed [Crag Atlas](https://github.com/perryqh/crag-map), an offline
 Android climbing map.
 
-**[Live demo →](https://perryqh.github.io/crag-pack/)** Click any crag at
+**[Live demo →](https://hertler.org/crag-pack/)** Click any crag at
 Devils Lake to see its approach from parking: walking time, distance, climb,
 the route, and the climbs on the wall. The page is static: it reads the pack's
 exported data and streams the basemaps straight out of the `.pmtiles` files
