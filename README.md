@@ -11,8 +11,8 @@ to every crag.
 Built to feed [Crag Atlas](https://github.com/perryqh/crag-map), an offline
 Android climbing map.
 
-> Status: early. The workspace, area configs and test fixtures are in place;
-> OpenBeta ingest, approach routing and pack output are next.
+> Status: early. OpenBeta ingest works and matches crag-map's Python exporter
+> row for row; approach routing and tile packing are next.
 
 ## Layout
 
@@ -22,13 +22,27 @@ Android climbing map.
 | `crates/crag-pack` | CLI over the library |
 | `areas/` | One TOML config per area (OpenBeta root, bbox, raster zooms) |
 | `fixtures/` | Small real inputs for offline tests, see [fixtures/README.md](fixtures/README.md) |
-| `scripts/` | Fixture fetching |
+| `scripts/` | Fixture fetching and the Python parity reference |
 
 ## Usage
 
 ```sh
-cargo run -p crag-pack -- check-config areas/devils_lake.toml
+# Validate an area config
+crag-pack check-config areas/devils_lake.toml
+
+# Walk the area's OpenBeta tree and write areas + climbs to a pack database.
+# Responses are cached under .crag-pack-cache/openbeta, so reruns are fast
+# and don't hit the API.
+crag-pack openbeta areas/devils_lake.toml -o devils_lake.db
+
+# Build without the network: from the cache only, or from a snapshot file
+crag-pack openbeta areas/devils_lake.toml -o devils_lake.db --offline
+crag-pack openbeta areas/devils_lake.toml -o devils_lake.db \
+    --snapshot fixtures/openbeta/devils_lake.json
 ```
+
+`pack.db` uses the same `area` / `climb` / `climb_fts` / `pack_meta` schema as
+Crag Atlas's Room database, so the app can use it as-is.
 
 ## Development
 

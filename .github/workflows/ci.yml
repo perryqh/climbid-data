@@ -32,3 +32,5 @@ jobs:
         run: |
           cargo run --locked -p crag-pack -- --help
           cargo run --locked -p crag-pack -- check-config areas/devils_lake.toml
+          cargo run --locked -p crag-pack -- openbeta areas/devils_lake.toml \
+            --snapshot fixtures/openbeta/devils_lake.json -o target/devils_lake.db

@@ -79,3 +79,98 @@ fn unknown_subcommand_is_a_usage_error() {
     let out = crag_pack().arg("frobnicate").output().unwrap();
     assert_eq!(out.status.code(), Some(2), "clap exits 2 on usage errors");
 }
+
+const SNAPSHOT: &str = "fixtures/openbeta/devils_lake.json";
+
+fn count(db: &Path, table: &str) -> i64 {
+    rusqlite::Connection::open(db)
+        .unwrap()
+        .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+        .unwrap()
+}
+
+#[test]
+fn openbeta_from_snapshot_writes_the_pack_db() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("pack.db");
+    let out = crag_pack()
+        .arg("openbeta")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("--out")
+        .arg(&db)
+        .arg("--snapshot")
+        .arg(repo_root().join(SNAPSHOT))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("wrote 529 areas, 2642 climbs"), "{stdout}");
+    assert_eq!(count(&db, "area"), 529);
+    assert_eq!(count(&db, "climb"), 2642);
+}
+
+/// Split the snapshot into one cached response per area, the layout the
+/// online run leaves behind, then build fully offline from it.
+#[test]
+fn openbeta_offline_builds_from_a_populated_cache() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("cache");
+    std::fs::create_dir(&cache).unwrap();
+    let snap: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(repo_root().join(SNAPSHOT)).unwrap())
+            .unwrap();
+    for (uuid, area) in snap["areas"].as_object().unwrap() {
+        std::fs::write(cache.join(format!("{uuid}.json")), area.to_string()).unwrap();
+    }
+
+    let db = dir.path().join("pack.db");
+    let out = crag_pack()
+        .arg("openbeta")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("-o")
+        .arg(&db)
+        .arg("--cache-dir")
+        .arg(&cache)
+        .arg("--offline")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "{stderr}");
+    assert!(stderr.contains("cache: 529 hits, 0 fetched"), "{stderr}");
+    assert_eq!(count(&db, "climb"), 2642);
+}
+
+#[test]
+fn openbeta_offline_with_an_empty_cache_fails_clearly() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("pack.db");
+    let out = crag_pack()
+        .arg("openbeta")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("-o")
+        .arg(&db)
+        .arg("--cache-dir")
+        .arg(dir.path().join("empty"))
+        .arg("--offline")
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("is not in the offline cache"), "{stderr}");
+    assert!(!db.exists(), "no pack should be written on failure");
+}
+
+#[test]
+fn openbeta_snapshot_and_offline_are_mutually_exclusive() {
+    let out = crag_pack()
+        .args(["openbeta", "areas/devils_lake.toml", "-o", "x.db"])
+        .args(["--snapshot", SNAPSHOT, "--offline"])
+        .current_dir(repo_root())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+}
