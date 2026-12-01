@@ -4,6 +4,8 @@
 
 pub mod bbox;
 pub mod config;
+pub mod openbeta;
+pub mod packdb;
 
 pub use bbox::Bbox;
 pub use config::AreaConfig;
