@@ -5,16 +5,16 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use crag_pack_core::AreaConfig;
-use crag_pack_core::approach::{self, Approach, LeafArea, Outcome, Plan};
-use crag_pack_core::config::ApproachConfig;
-use crag_pack_core::dem::Dem;
-use crag_pack_core::geo::{LocalProjection, decode_polyline, dist};
-use crag_pack_core::openbeta::{MemorySource, walk};
-use crag_pack_core::osm::{self, OsmExtract};
-use crag_pack_core::packdb;
-use crag_pack_core::trails::TrailGraph;
-use crag_pack_core::walking::SpeedModel;
+use climbid_data_core::AreaConfig;
+use climbid_data_core::approach::{self, Approach, LeafArea, Outcome, Plan};
+use climbid_data_core::config::ApproachConfig;
+use climbid_data_core::dem::Dem;
+use climbid_data_core::geo::{LocalProjection, decode_polyline, dist};
+use climbid_data_core::openbeta::{MemorySource, walk};
+use climbid_data_core::osm::{self, OsmExtract};
+use climbid_data_core::packdb;
+use climbid_data_core::trails::TrailGraph;
+use climbid_data_core::walking::SpeedModel;
 
 /// Tobler's peak speed: nothing on foot is faster.
 const MAX_SPEED_MPS: f64 = 6.0 / 3.6;

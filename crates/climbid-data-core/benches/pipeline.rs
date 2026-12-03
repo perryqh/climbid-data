@@ -1,17 +1,17 @@
 //! Micro-benchmarks for the hot paths, on the Devils Lake fixtures.
-//! Run with `cargo bench -p crag-pack-core`.
+//! Run with `cargo bench -p climbid-data-core`.
 
 use std::hint::black_box;
 use std::path::{Path, PathBuf};
 
-use crag_pack_core::AreaConfig;
-use crag_pack_core::approach::{self, LeafArea};
-use crag_pack_core::dem::Dem;
-use crag_pack_core::geo::{decode_polyline, encode_polyline};
-use crag_pack_core::openbeta::{MemorySource, walk};
-use crag_pack_core::osm;
-use crag_pack_core::pmtiles::{self, ArchiveInfo, TileType};
-use crag_pack_core::trails::TrailGraph;
+use climbid_data_core::AreaConfig;
+use climbid_data_core::approach::{self, LeafArea};
+use climbid_data_core::dem::Dem;
+use climbid_data_core::geo::{decode_polyline, encode_polyline};
+use climbid_data_core::openbeta::{MemorySource, walk};
+use climbid_data_core::osm;
+use climbid_data_core::pmtiles::{self, ArchiveInfo, TileType};
+use climbid_data_core::trails::TrailGraph;
 use criterion::{Criterion, criterion_group, criterion_main};
 
 fn repo(rel: &str) -> PathBuf {

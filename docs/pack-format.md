@@ -1,7 +1,7 @@
 # Pack format
 
-A pack is the directory `crag-pack build` writes. This page is the contract
-for anyone reading one: the Crag Atlas app and any other consumer. The
+A pack is the directory `climbid-data build` writes. This page is the contract
+for anyone reading one: the ClimbID app and any other consumer. The
 `pack.db` tables are published as SQL in [`schema/pack-v1.sql`](../schema/pack-v1.sql).
 
 ## Files
@@ -53,7 +53,7 @@ can see exactly what changed.
 3. Verify each file in `manifest.json`'s `files` list against its `bytes` and
    `sha256` before installing a pack.
 
-In this repo, `crates/crag-pack-core/tests/schema_contract.rs` builds a pack
+In this repo, `crates/climbid-data-core/tests/schema_contract.rs` builds a pack
 from the fixtures and checks it table by table against the published SQL, and
 checks that both copies of `schema_version` agree.
 
@@ -90,7 +90,7 @@ names or rowids, to refer to an area or climb from outside the pack.
   "schema_version": 1,
   "pack_id": "devils_lake",
   "name": "Devils Lake",
-  "generator": "crag-pack 0.1.0",
+  "generator": "climbid-data 0.1.0",
   "bbox": [-89.765, 43.385, -89.655, 43.44],
   "inputs": { "openbeta_root": "…", "openbeta": "…", "osm": {…}, "dem": {…}, "basemaps": […], "approach": {…} },
   "files": [

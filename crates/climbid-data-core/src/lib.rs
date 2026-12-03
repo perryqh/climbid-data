@@ -1,5 +1,5 @@
-//! Core library for `crag-pack`: builds offline climbing packs from
-//! `OpenBeta`, OpenStreetMap and USGS data. The `crag-pack` CLI is a thin
+//! Core library for `climbid-data`: builds offline climbing packs from
+//! `OpenBeta`, OpenStreetMap and USGS data. The `climbid-data` CLI is a thin
 //! wrapper around this crate.
 
 pub mod approach;

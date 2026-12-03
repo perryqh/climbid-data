@@ -1,4 +1,4 @@
-# Devils Lake State Park, WI. Same root and bbox the crag-map Python tools use.
+# Devils Lake State Park, WI. Same root and bbox the climbid Python tools use.
 name = "Devils Lake"
 slug = "devils_lake"
 openbeta_root = "bf4481e8-d698-5b5f-a46d-81f807c26d7d"
@@ -15,7 +15,7 @@ osm = "../fixtures/osm/devils_lake.osm.pbf"
 dem = "../fixtures/dem/devils_lake.tif"
 
 # Aerial imagery: USGS ImageryOnly through z16 (the XYZ service has no
-# higher zooms here), then NAIP for cliff-base detail. crag-map's bundled
+# higher zooms here), then NAIP for cliff-base detail. climbid's bundled
 # pack used USGSImageryTopo, which The National Map has since retired.
 [[basemap]]
 name = "imagery"

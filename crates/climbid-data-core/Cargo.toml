@@ -1,5 +1,5 @@
 [package]
-name = "crag-pack-core"
+name = "climbid-data-core"
 description = "Build offline climbing packs (climbs, trail graph, approaches, tiles) from OpenBeta, OSM and USGS data"
 version.workspace = true
 edition.workspace = true

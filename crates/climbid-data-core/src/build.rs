@@ -1,4 +1,4 @@
-//! `crag-pack build`: everything for one area, in one directory.
+//! `climbid-data build`: everything for one area, in one directory.
 //!
 //! ```text
 //! <out>/pack.db           areas, climbs, search index, trail graph, approaches
@@ -321,7 +321,7 @@ pub fn build(
         schema_version: PACK_SCHEMA_VERSION,
         pack_id: cfg.slug.clone(),
         name: cfg.name.clone(),
-        generator: concat!("crag-pack ", env!("CARGO_PKG_VERSION")).to_owned(),
+        generator: concat!("climbid-data ", env!("CARGO_PKG_VERSION")).to_owned(),
         bbox: [
             cfg.bbox.west(),
             cfg.bbox.south(),

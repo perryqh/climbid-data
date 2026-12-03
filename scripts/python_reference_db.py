@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Build the parity reference DB by running crag-map's real exporter offline.
+"""Build the parity reference DB by running climbid's real exporter offline.
 
-Imports crag-map's tools/openbeta_export.py unchanged and swaps its network
+Imports climbid's tools/openbeta_export.py unchanged and swaps its network
 call for a lookup in an OpenBeta snapshot, so the Python and Rust exporters
 read identical input. The Rust parity test compares its output to this DB
 row for row.
 
 Usage:
-    python3 scripts/python_reference_db.py <crag-map/tools> <snapshot.json> <out.db>
+    python3 scripts/python_reference_db.py <climbid/tools> <snapshot.json> <out.db>
 
 Example:
-    python3 scripts/python_reference_db.py ../crag-map/tools \\
+    python3 scripts/python_reference_db.py ../climbid/tools \\
         fixtures/openbeta/devils_lake.json fixtures/openbeta/devils_lake.python.db
 """
 import io

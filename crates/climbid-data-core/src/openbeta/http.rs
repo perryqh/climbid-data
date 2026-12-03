@@ -12,7 +12,7 @@ use super::{Area, AreaSource, OpenBetaError};
 
 pub const DEFAULT_URL: &str = "https://api.openbeta.io/";
 
-/// The same query as crag-map's `openbeta_export.py`, so cached responses
+/// The same query as climbid's `openbeta_export.py`, so cached responses
 /// and the parity fixture have identical shape.
 const QUERY: &str = r"
 query AreaTree($uuid: ID!) {
@@ -121,7 +121,7 @@ impl HttpSource {
     /// Returns an error if the HTTP client cannot be built.
     pub fn with_url(url: impl Into<String>, policy: RetryPolicy) -> Result<Self, reqwest::Error> {
         let client = Client::builder()
-            .user_agent(concat!("crag-pack/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("climbid-data/", env!("CARGO_PKG_VERSION")))
             .timeout(policy.timeout)
             .build()?;
         Ok(Self {

@@ -4,11 +4,11 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crag_pack_core::AreaConfig;
-use crag_pack_core::build::{BuildError, BuildOptions, Manifest, build, sha256_file};
-use crag_pack_core::openbeta::MemorySource;
-use crag_pack_core::pmtiles::Reader;
-use crag_pack_core::tiles::{BasemapConfig, Endpoints, FetchPolicy, SourceSpec, TileCache};
+use climbid_data_core::AreaConfig;
+use climbid_data_core::build::{BuildError, BuildOptions, Manifest, build, sha256_file};
+use climbid_data_core::openbeta::MemorySource;
+use climbid_data_core::pmtiles::Reader;
+use climbid_data_core::tiles::{BasemapConfig, Endpoints, FetchPolicy, SourceSpec, TileCache};
 
 const JPEG: &[u8] = &[0xFF, 0xD8, 0xFF, 0xE0, 0, 16, b'J', b'F', b'I', b'F'];
 

@@ -2,15 +2,15 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use crag_pack_core::approach::{self, Outcome};
-use crag_pack_core::build::{self, BuildOptions};
-use crag_pack_core::dem::Dem;
-use crag_pack_core::openbeta::{
+use climbid_data_core::approach::{self, Outcome};
+use climbid_data_core::build::{self, BuildOptions};
+use climbid_data_core::dem::Dem;
+use climbid_data_core::openbeta::{
     self, AreaRow, AreaSource, AreaTree, DiskCache, HttpSource, MemorySource, RetryPolicy,
 };
-use crag_pack_core::tiles::{Endpoints, FetchPolicy, SourceSpec, TileCache};
-use crag_pack_core::trails::TrailGraph;
-use crag_pack_core::{AreaConfig, osm, packdb};
+use climbid_data_core::tiles::{Endpoints, FetchPolicy, SourceSpec, TileCache};
+use climbid_data_core::trails::TrailGraph;
+use climbid_data_core::{AreaConfig, osm, packdb};
 
 /// Build offline climbing packs (climbs, trail graph, approaches, tiles)
 /// from `OpenBeta`, OpenStreetMap and USGS data.
@@ -37,7 +37,7 @@ enum Command {
         #[arg(short, long)]
         out: PathBuf,
         /// Directory of cached API responses. Hits skip the network.
-        #[arg(long, default_value = ".crag-pack-cache/openbeta")]
+        #[arg(long, default_value = ".climbid-data-cache/openbeta")]
         cache_dir: PathBuf,
         /// Never touch the network; fail on any cache miss.
         #[arg(long)]
@@ -66,7 +66,7 @@ enum Command {
         #[arg(long, conflicts_with = "snapshot")]
         offline: bool,
         /// Cache root for API responses (`openbeta/`) and tiles (`tiles/`).
-        #[arg(long, default_value = ".crag-pack-cache")]
+        #[arg(long, default_value = ".climbid-data-cache")]
         cache_dir: PathBuf,
         /// Leave out the basemap tiles.
         #[arg(long)]
@@ -133,7 +133,7 @@ fn main() -> Result<()> {
             dem,
         ),
         Command::ExportWeb { pack_dir, out_dir } => {
-            let stats = crag_pack_core::web::write(&pack_dir, &out_dir)?;
+            let stats = climbid_data_core::web::write(&pack_dir, &out_dir)?;
             println!(
                 "wrote {}: {} areas, {} approaches, {} trail segments, {} parking lots",
                 out_dir.display(),

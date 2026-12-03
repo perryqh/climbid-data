@@ -6,19 +6,19 @@
 
 Devils Lake's East Bluff has no cell service, and the climbing guides
 describe approaches in a sentence: "10 minutes up the Balanced Rock trail."
-I'd built [Crag Atlas](https://github.com/perryqh/crag-map), an offline
+I'd built [ClimbID](https://github.com/perryqh/climbid), an offline
 Android map of every climb in the park, out of a few Python scripts. This is
 the story of replacing those scripts with a Rust pipeline that also answers
 the question every climber has at the parking lot: how far is it, and how
 much uphill?
 
-**[Try the demo →](https://hertler.org/crag-pack/)** Click any crag.
+**[Try the demo →](https://hertler.org/climbid-data/)** Click any crag.
 
 ## From scripts to a pipeline
 
 The app needed three things bundled: the climbs (from
 [OpenBeta](https://openbeta.io), CC0), a basemap, and now the approaches.
-[crag-pack](https://github.com/perryqh/crag-pack) builds all of it with one
+[climbid-data](https://github.com/perryqh/climbid-data) builds all of it with one
 command, and the result is reproducible: the same inputs give byte-identical
 files, checksums and all.
 
@@ -123,7 +123,7 @@ directory that fits in the first 16 KiB, then tile data, all addressed by a
 Hilbert-curve tile id. I wrote the writer myself: varint-encoded directories,
 leaf directories when the root gets too big, SHA-256 deduplication, and
 run-length encoding. An independent reader, the `pmtiles` crate, checks the
-output in the tests. Crag Atlas reads the same files with a small Kotlin
+output in the tests. ClimbID reads the same files with a small Kotlin
 reader, tested against fixtures written by the Rust writer. The web demo
 streams them straight from GitHub Pages with HTTP range requests, no tile
 server.

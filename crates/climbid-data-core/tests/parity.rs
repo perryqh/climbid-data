@@ -1,6 +1,6 @@
-//! Parity with crag-map's Python exporter.
+//! Parity with climbid's Python exporter.
 //!
-//! `fixtures/openbeta/devils_lake.python.db` was written by crag-map's
+//! `fixtures/openbeta/devils_lake.python.db` was written by climbid's
 //! `tools/openbeta_export.py`, run offline against the checked-in snapshot
 //! (`scripts/python_reference_db.py`). The Rust ingest reads the same
 //! snapshot, and its database must match: same schema as Room sees it, same
@@ -8,8 +8,8 @@
 
 use std::path::{Path, PathBuf};
 
-use crag_pack_core::openbeta::{MemorySource, walk};
-use crag_pack_core::packdb;
+use climbid_data_core::openbeta::{MemorySource, walk};
+use climbid_data_core::packdb;
 use rusqlite::Connection;
 use rusqlite::types::Value;
 

@@ -32,15 +32,15 @@ jobs:
         run: cargo test --all-features --locked
       - name: CLI smoke test
         run: |
-          cargo run --locked -p crag-pack -- --help
-          cargo run --locked -p crag-pack -- check-config areas/devils_lake.toml
-          cargo run --locked -p crag-pack -- openbeta areas/devils_lake.toml \
+          cargo run --locked -p climbid-data -- --help
+          cargo run --locked -p climbid-data -- check-config areas/devils_lake.toml
+          cargo run --locked -p climbid-data -- openbeta areas/devils_lake.toml \
             --snapshot fixtures/openbeta/devils_lake.json -o target/devils_lake.db
-          cargo run --locked -p crag-pack -- approaches areas/devils_lake.toml \
+          cargo run --locked -p climbid-data -- approaches areas/devils_lake.toml \
             --pack target/devils_lake.db --osm fixtures/osm/devils_lake.osm.pbf \
             --dem fixtures/dem/devils_lake.tif --geojson target/approaches.geojson
           # The full pipeline, minus network tile fetching.
-          cargo run --locked -p crag-pack -- build areas/devils_lake.toml \
+          cargo run --locked -p climbid-data -- build areas/devils_lake.toml \
             --out-dir target/pack --snapshot fixtures/openbeta/devils_lake.json --skip-tiles
           cat target/pack/manifest.json
       - name: Upload approaches GeoJSON for spot checks
