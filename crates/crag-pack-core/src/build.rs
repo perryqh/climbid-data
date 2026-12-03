@@ -29,6 +29,9 @@ use crate::tiles::{self, BasemapConfig, Endpoints, FetchPolicy, TileCache, Tiles
 use crate::trails::TrailGraph;
 
 /// Bump when the pack's layout or table schemas change incompatibly.
+///
+/// Written to `manifest.json` and to `pack_meta.schema_version` in pack.db.
+/// The tables for each version are published in `schema/pack-v<N>.sql`.
 pub const PACK_SCHEMA_VERSION: u32 = 1;
 
 pub struct BuildOptions {

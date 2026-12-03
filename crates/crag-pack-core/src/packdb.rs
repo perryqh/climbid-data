@@ -5,6 +5,11 @@
 //! `openbeta_export.py` writes), so the app can ship a pack's database as its
 //! prepopulated asset with no import step. Room validates column names,
 //! types, nullability and primary keys on open; the parity test pins them.
+//!
+//! The published contract for every table is `schema/pack-v1.sql`; the
+//! `schema_contract` test checks a built pack against it. Changing a table
+//! here means changing that file and, if the change breaks readers, bumping
+//! [`PACK_SCHEMA_VERSION`](crate::build::PACK_SCHEMA_VERSION).
 
 use std::path::Path;
 
@@ -151,6 +156,12 @@ pub fn write_to(conn: &mut Connection, tree: &AreaTree) -> Result<(), PackDbErro
     tx.execute(
         "INSERT INTO pack_meta (key, value) VALUES ('root_uuid', ?1)",
         [&tree.root_uuid],
+    )?;
+    // Readers that get pack.db without its manifest (an app asset, a copy on
+    // a server) can still check which schema they hold.
+    tx.execute(
+        "INSERT INTO pack_meta (key, value) VALUES ('schema_version', ?1)",
+        [crate::build::PACK_SCHEMA_VERSION.to_string()],
     )?;
     tx.commit()?;
     Ok(())
@@ -412,7 +423,8 @@ mod tests {
             meta,
             [
                 ("max_depth".to_owned(), "1".to_owned()),
-                ("root_uuid".to_owned(), "root".to_owned())
+                ("root_uuid".to_owned(), "root".to_owned()),
+                ("schema_version".to_owned(), "1".to_owned())
             ]
         );
     }

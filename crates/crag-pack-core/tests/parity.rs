@@ -102,7 +102,8 @@ fn climb_rows_match() {
 #[test]
 fn pack_meta_matches() {
     let d = dbs();
-    let sql = "SELECT key, value FROM pack_meta ORDER BY key";
+    // schema_version postdates the Python exporter, which never wrote it.
+    let sql = "SELECT key, value FROM pack_meta WHERE key != 'schema_version' ORDER BY key";
     assert_same("pack_meta", &rows(&d.rust, sql), &rows(&d.python, sql));
 }
 

@@ -13,9 +13,9 @@ Photo identification (recognizing a wall in a climber's photo and annotating it)
 
 The public repos connect through:
 
-- `pack.db`, `*.pmtiles`, `manifest.json`: written by crag-pack, read by crag-map.
-- `field_export.zip`: written by crag-map Edit Mode. Format: `docs/field-export.md` in crag-map (to be written).
-- Identify API v1: called by crag-map. Contract: `docs/api/identify-v1.yaml` in crag-map (to be written).
+- `pack.db`, `*.pmtiles`, `manifest.json`: written by crag-pack, read by crag-map. Format: [`docs/pack-format.md`](docs/pack-format.md), tables in [`schema/pack-v1.sql`](schema/pack-v1.sql).
+- `field_export.zip`: written by crag-map Edit Mode. Format: `docs/field-export.md` in crag-map.
+- Identify API v1: called by crag-map. Contract: `docs/api/identify-v1.yaml` in crag-map.
 
 ## Belongs in crag-pack
 
@@ -32,6 +32,6 @@ The public repos connect through:
 ## If you're about to...
 
 - ...add a photo, model or image-matching step to the pipeline: stop. It doesn't belong in this repo.
-- ...change the `pack.db` schema: crag-map's Room schema reads it, and so do other consumers. Say so in the PR.
+- ...change the `pack.db` schema: crag-map's Room schema reads it, and so do other consumers. Update `schema/pack-v<N>.sql` in the same PR (the `schema_contract` test fails otherwise), bump `PACK_SCHEMA_VERSION` if the change can break a reader (see `docs/pack-format.md`), and say so in the PR.
 
 CI runs `scripts/check_boundaries.sh` and fails on model files or ML dependencies.
