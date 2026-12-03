@@ -123,6 +123,10 @@ Builds are reproducible: the same inputs (snapshot or cached API responses,
 OSM and DEM files, cached tiles) produce byte-identical files, so the
 manifest's checksums match too. Nothing records the build time.
 
+The format, including the `schema_version` readers should check, is in
+[`docs/pack-format.md`](docs/pack-format.md). The `pack.db` tables are
+published as [`schema/pack-v1.sql`](schema/pack-v1.sql).
+
 Basemaps are configured per area as `[[basemap]]` entries, each with one or
 more sources by zoom range: USGS National Map XYZ services (`usgs_xyz`) and
 NAIP imagery (`naip`). Tiles are fetched in parallel under one shared rate
