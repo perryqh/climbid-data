@@ -2,7 +2,7 @@
 //! (stadiamaps/pmtiles-rs). If both agree on every tile, the header and the
 //! metadata, the archive follows the spec, not just our own reading of it.
 
-use crag_pack_core::pmtiles::{ArchiveInfo, TileType, Writer, tile_id};
+use climbid_data_core::pmtiles::{ArchiveInfo, TileType, Writer, tile_id};
 use pmtiles::{AsyncPmTilesReader, TileCoord};
 use serde_json::json;
 

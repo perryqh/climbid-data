@@ -362,7 +362,7 @@ pub fn fetch_basemap(
         return Ok(report);
     }
     let client = Client::builder()
-        .user_agent(concat!("crag-pack/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("climbid-data/", env!("CARGO_PKG_VERSION")))
         .timeout(policy.timeout)
         .build()?;
     let queue = Mutex::new(todo);
@@ -513,7 +513,7 @@ pub fn write_basemap(
             "type": "baselayer",
             "format": if tile_type == TileType::Png { "png" } else { "jpg" },
             "attribution": attribution.join("; "),
-            "description": "Public-domain US government imagery, packed by crag-pack",
+            "description": "Public-domain US government imagery, packed by climbid-data",
         }),
     };
     Ok(writer.finish(&info)?)
@@ -547,10 +547,10 @@ mod tests {
 
     #[test]
     fn tile_math_matches_known_values() {
-        // Devils Lake at z13 (matches crag-map's Python tool).
+        // Devils Lake at z13 (matches climbid's Python tool).
         assert_eq!(tile_at(43.44, -89.765, 13), (2053, 2996));
         assert_eq!(tile_at(43.385, -89.655, 13), (2055, 2998));
-        // Same tile counts as crag-map's tools/build_mbtiles.py.
+        // Same tile counts as climbid's tools/build_mbtiles.py.
         assert_eq!(tiles_in_bbox(&bbox(), 13).len(), 9);
         assert_eq!(tiles_in_bbox(&bbox(), 16).len(), 315);
         assert_eq!(tiles_in_bbox(&bbox(), 18).len(), 4617);

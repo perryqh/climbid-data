@@ -2,7 +2,7 @@
 """Snapshot an OpenBeta area tree as raw GraphQL responses, one entry per area.
 
 This is a test fixture, not the real ingest (that's M1, in Rust). It uses the
-same query as crag-map's tools/openbeta_export.py so the Rust port can be
+same query as climbid's tools/openbeta_export.py so the Rust port can be
 checked against identical input, offline.
 
 Usage:
@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 API_URL = "https://api.openbeta.io/"
 THROTTLE_SECONDS = 0.2
-USER_AGENT = "crag-pack-fixtures/0.1"
+USER_AGENT = "climbid-data-fixtures/0.1"
 
 QUERY = """
 query AreaTree($uuid: ID!) {

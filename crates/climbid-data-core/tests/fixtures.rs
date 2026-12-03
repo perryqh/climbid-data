@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
-use crag_pack_core::AreaConfig;
+use climbid_data_core::AreaConfig;
 use osmpbf::{Element, ElementReader};
 use serde_json::Value;
 use tiff::decoder::{Decoder, DecodingResult};

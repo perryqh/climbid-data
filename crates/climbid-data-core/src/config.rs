@@ -196,7 +196,7 @@ impl AreaConfig {
 /// Parses and validates a config from TOML text.
 ///
 /// ```
-/// use crag_pack_core::AreaConfig;
+/// use climbid_data_core::AreaConfig;
 ///
 /// let cfg: AreaConfig = r#"
 ///     name = "Example Crag"

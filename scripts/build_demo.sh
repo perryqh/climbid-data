@@ -3,7 +3,7 @@
 #
 # Usage: scripts/build_demo.sh <pack-dir> [site-dir] [tiles-dir]
 #
-#   pack-dir   output of `crag-pack build` (pack.db + manifest.json)
+#   pack-dir   output of `climbid-data build` (pack.db + manifest.json)
 #   site-dir   where to write the site (default: site)
 #   tiles-dir  where imagery.pmtiles / topo.pmtiles live, with the
 #              manifest.json of the build that made them (default: pack-dir).
@@ -19,7 +19,7 @@ cd "$(dirname "$0")/.."
 
 mkdir -p "$site/data"
 cp demo/index.html demo/app.js demo/style.css "$site/"
-cargo run --quiet --release --locked -p crag-pack -- export-web "$pack" --out-dir "$site/data"
+cargo run --quiet --release --locked -p climbid-data -- export-web "$pack" --out-dir "$site/data"
 
 python3 - "$tiles" "$site/data" <<'PY'
 import hashlib, json, os, shutil, sys

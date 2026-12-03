@@ -3,7 +3,7 @@
 //!
 //! Where the data comes from is behind [`AreaSource`]: live HTTP
 //! ([`HttpSource`]), a directory of cached responses ([`DiskCache`]), or a
-//! snapshot file ([`MemorySource`]). The transformation rules match crag-map's
+//! snapshot file ([`MemorySource`]). The transformation rules match climbid's
 //! `tools/openbeta_export.py`, which a parity test checks row for row.
 
 mod cache;

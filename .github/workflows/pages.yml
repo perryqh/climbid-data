@@ -3,7 +3,7 @@ name: Demo site
 # Publishes demo/ to GitHub Pages. The pack data is rebuilt here from the
 # checked-in fixtures (deterministic, no network). Basemaps are too large
 # for the repo, so they come from a GitHub Release built with
-# `crag-pack build`, checked against that build's manifest.
+# `climbid-data build`, checked against that build's manifest.
 on:
   push:
     branches: [main]
@@ -32,7 +32,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build the pack (tiles come from the release)
         run: |
-          cargo run --release --locked -p crag-pack -- build areas/devils_lake.toml \
+          cargo run --release --locked -p climbid-data -- build areas/devils_lake.toml \
             --out-dir target/pack --snapshot fixtures/openbeta/devils_lake.json --skip-tiles
       - name: Basemaps from the tiles release
         env:

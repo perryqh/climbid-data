@@ -7,10 +7,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crag_pack_core::AreaConfig;
-use crag_pack_core::build::{BuildOptions, PACK_SCHEMA_VERSION, build};
-use crag_pack_core::openbeta::MemorySource;
-use crag_pack_core::tiles::{Endpoints, FetchPolicy, TileCache};
+use climbid_data_core::AreaConfig;
+use climbid_data_core::build::{BuildOptions, PACK_SCHEMA_VERSION, build};
+use climbid_data_core::openbeta::MemorySource;
+use climbid_data_core::tiles::{Endpoints, FetchPolicy, TileCache};
 use rusqlite::Connection;
 
 const PUBLISHED: &str = include_str!("../../../schema/pack-v1.sql");

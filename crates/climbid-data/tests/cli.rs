@@ -1,8 +1,8 @@
 use std::path::Path;
 use std::process::Command;
 
-fn crag_pack() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_crag-pack"))
+fn climbid_data() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_climbid-data"))
 }
 
 fn repo_root() -> &'static Path {
@@ -11,7 +11,7 @@ fn repo_root() -> &'static Path {
 
 #[test]
 fn help_lists_subcommands() {
-    let out = crag_pack().arg("--help").output().unwrap();
+    let out = climbid_data().arg("--help").output().unwrap();
     assert!(out.status.success());
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert!(stdout.contains("check-config"), "{stdout}");
@@ -19,7 +19,7 @@ fn help_lists_subcommands() {
 
 #[test]
 fn check_config_accepts_devils_lake() {
-    let out = crag_pack()
+    let out = climbid_data()
         .arg("check-config")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .output()
@@ -35,7 +35,7 @@ fn check_config_accepts_devils_lake() {
 
 #[test]
 fn check_config_fails_on_missing_file() {
-    let out = crag_pack()
+    let out = climbid_data()
         .args(["check-config", "does/not/exist.toml"])
         .output()
         .unwrap();
@@ -46,13 +46,17 @@ fn check_config_fails_on_missing_file() {
 
 #[test]
 fn check_config_reports_validation_errors() {
-    let dir = std::env::temp_dir().join(format!("crag-pack-cli-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("climbid-data-cli-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("bad.toml");
     let good = std::fs::read_to_string(repo_root().join("areas/devils_lake.toml")).unwrap();
     std::fs::write(&path, good.replace("south = 43.385", "south = 44.0")).unwrap();
 
-    let out = crag_pack().arg("check-config").arg(&path).output().unwrap();
+    let out = climbid_data()
+        .arg("check-config")
+        .arg(&path)
+        .output()
+        .unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
 
     assert!(!out.status.success());
@@ -65,18 +69,18 @@ fn check_config_reports_validation_errors() {
 
 #[test]
 fn version_matches_the_crate() {
-    let out = crag_pack().arg("--version").output().unwrap();
+    let out = climbid_data().arg("--version").output().unwrap();
     assert!(out.status.success());
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert_eq!(
         stdout.trim(),
-        concat!("crag-pack ", env!("CARGO_PKG_VERSION"))
+        concat!("climbid-data ", env!("CARGO_PKG_VERSION"))
     );
 }
 
 #[test]
 fn unknown_subcommand_is_a_usage_error() {
-    let out = crag_pack().arg("frobnicate").output().unwrap();
+    let out = climbid_data().arg("frobnicate").output().unwrap();
     assert_eq!(out.status.code(), Some(2), "clap exits 2 on usage errors");
 }
 
@@ -93,7 +97,7 @@ fn count(db: &Path, table: &str) -> i64 {
 fn openbeta_from_snapshot_writes_the_pack_db() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("pack.db");
-    let out = crag_pack()
+    let out = climbid_data()
         .arg("openbeta")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .arg("--out")
@@ -128,7 +132,7 @@ fn openbeta_offline_builds_from_a_populated_cache() {
     }
 
     let db = dir.path().join("pack.db");
-    let out = crag_pack()
+    let out = climbid_data()
         .arg("openbeta")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .arg("-o")
@@ -148,7 +152,7 @@ fn openbeta_offline_builds_from_a_populated_cache() {
 fn openbeta_offline_with_an_empty_cache_fails_clearly() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("pack.db");
-    let out = crag_pack()
+    let out = climbid_data()
         .arg("openbeta")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .arg("-o")
@@ -166,7 +170,7 @@ fn openbeta_offline_with_an_empty_cache_fails_clearly() {
 
 #[test]
 fn openbeta_snapshot_and_offline_are_mutually_exclusive() {
-    let out = crag_pack()
+    let out = climbid_data()
         .args(["openbeta", "areas/devils_lake.toml", "-o", "x.db"])
         .args(["--snapshot", SNAPSHOT, "--offline"])
         .current_dir(repo_root())
@@ -176,7 +180,7 @@ fn openbeta_snapshot_and_offline_are_mutually_exclusive() {
 }
 
 fn approaches_cmd(pack: &Path, extra: &[&str]) -> std::process::Output {
-    crag_pack()
+    climbid_data()
         .arg("approaches")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .arg("--pack")
@@ -194,7 +198,7 @@ fn approaches_cmd(pack: &Path, extra: &[&str]) -> std::process::Output {
 fn approaches_adds_trail_tables_and_geojson_to_a_pack() {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("pack.db");
-    let built = crag_pack()
+    let built = climbid_data()
         .arg("openbeta")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .arg("-o")
@@ -267,7 +271,7 @@ fn approaches_on_a_db_without_areas_fails_clearly() {
 fn build_writes_a_pack_directory() {
     let dir = tempfile::tempdir().unwrap();
     let out_dir = dir.path().join("pack");
-    let out = crag_pack()
+    let out = climbid_data()
         .arg("build")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .arg("--out-dir")
@@ -309,7 +313,7 @@ fn build_without_inputs_explains_what_is_missing() {
     let start = text.find("[inputs]").unwrap();
     let end = text[start..].find("\n\n").unwrap() + start;
     std::fs::write(&config, format!("{}{}", &text[..start], &text[end..])).unwrap();
-    let out = crag_pack()
+    let out = climbid_data()
         .arg("build")
         .arg(&config)
         .args(["-o", dir.path().join("p").to_str().unwrap(), "--skip-tiles"])
@@ -326,7 +330,7 @@ fn build_without_inputs_explains_what_is_missing() {
 fn export_web_writes_the_demo_data() {
     let dir = tempfile::tempdir().unwrap();
     let pack = dir.path().join("pack");
-    let built = crag_pack()
+    let built = climbid_data()
         .arg("build")
         .arg(repo_root().join("areas/devils_lake.toml"))
         .arg("-o")
@@ -343,7 +347,7 @@ fn export_web_writes_the_demo_data() {
     );
 
     let data = dir.path().join("site/data");
-    let out = crag_pack()
+    let out = climbid_data()
         .arg("export-web")
         .arg(&pack)
         .arg("-o")

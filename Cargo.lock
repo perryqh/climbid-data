@@ -436,19 +436,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "crag-pack"
+name = "climbid-data"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "crag-pack-core",
+ "climbid-data-core",
  "rusqlite",
  "serde_json",
  "tempfile",
 ]
 
 [[package]]
-name = "crag-pack-core"
+name = "climbid-data-core"
 version = "0.1.0"
 dependencies = [
  "criterion",

@@ -34,7 +34,7 @@ impl Bbox {
     /// edges are not strictly ordered (south < north, west < east).
     ///
     /// ```
-    /// use crag_pack_core::Bbox;
+    /// use climbid_data_core::Bbox;
     ///
     /// let devils_lake = Bbox::new(43.385, -89.765, 43.440, -89.655).unwrap();
     /// assert!(devils_lake.contains(43.4175, -89.7275));

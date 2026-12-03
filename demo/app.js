@@ -1,4 +1,4 @@
-// crag-pack web demo: a static page over the pack's exported data.
+// climbid-data web demo: a static page over the pack's exported data.
 // No build step: MapLibre GL JS and the PMTiles protocol come from a CDN,
 // basemaps are read straight out of .pmtiles files with HTTP range requests.
 
@@ -278,7 +278,7 @@ async function main() {
     // Ready once everything for the first view has drawn (used by checks).
     map.once("idle", () => { document.body.dataset.ready = "true"; });
   });
-  window.cragPackMap = map; // handy for debugging from the console
+  window.climbidDataMap = map; // handy for debugging from the console
 }
 
 main().catch((err) => {

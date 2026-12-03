@@ -1,7 +1,7 @@
 //! Writes `pack.db`, the pack's SQLite database.
 //!
 //! The `area`, `climb`, `climb_fts` and `pack_meta` tables use exactly the
-//! schema Crag Atlas's Room database expects (the schema crag-map's
+//! schema the app's Room database expects (the schema the app repo's
 //! `openbeta_export.py` writes), so the app can ship a pack's database as its
 //! prepopulated asset with no import step. Room validates column names,
 //! types, nullability and primary keys on open; the parity test pins them.

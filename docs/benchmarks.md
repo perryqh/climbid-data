@@ -4,7 +4,7 @@ Measured 2026-12-01 on an Apple M3 Pro (11 cores: 5 performance + 6
 efficiency), 18 GB RAM, macOS 27.2, `rustc 1.100.1`, release builds.
 End-to-end commands are timed with `scripts/bench.py` (minimum and median of
 N runs; peak RSS of each child process from `os.wait4`). Micro-benchmarks use
-Criterion (`cargo bench -p crag-pack-core`).
+Criterion (`cargo bench -p climbid-data-core`).
 
 ## Headline: statewide OSM in bounded memory
 
@@ -12,7 +12,7 @@ The approach stage reads OpenStreetMap for one park. Given the whole state of
 Wisconsin (Geofabrik extract, 2026-11-30, 283 MB), it should cost little more
 than the park, and it now does:
 
-| Run (`crag-pack approaches`, Devils Lake) | Min time | Peak memory |
+| Run (`climbid-data approaches`, Devils Lake) | Min time | Peak memory |
 | --- | ---: | ---: |
 | Before M5: one pass, keeps every walkable way in the file | 10.8 s | 1,078 MB |
 | **M5, all cores** | **1.8 s** | **124 MB** |
@@ -50,11 +50,11 @@ Devils Lake from the checked-in fixtures (OpenBeta snapshot, 330 KB OSM clip,
 
 | Command | Min time | Peak memory |
 | --- | ---: | ---: |
-| crag-map's Python `openbeta_export.py` (offline, same snapshot) | 155 ms | 33 MB |
-| `crag-pack openbeta --snapshot` | **15 ms** | **14 MB** |
-| `crag-pack approaches`, before M5 | 54 ms | 21 MB |
-| `crag-pack approaches`, M5 | 33 ms | 25 MB |
-| `crag-pack build` from cache (pack.db + 71 MB of PMTiles + manifest) | 309 ms | 28 MB |
+| climbid's Python `openbeta_export.py` (offline, same snapshot) | 155 ms | 33 MB |
+| `climbid-data openbeta --snapshot` | **15 ms** | **14 MB** |
+| `climbid-data approaches`, before M5 | 54 ms | 21 MB |
+| `climbid-data approaches`, M5 | 33 ms | 25 MB |
+| `climbid-data build` from cache (pack.db + 71 MB of PMTiles + manifest) | 309 ms | 28 MB |
 
 The Rust ingest is 10× faster than the Python exporter, at under half the
 memory, and its output matches row for row (`tests/parity.rs`).
@@ -93,9 +93,9 @@ Stage timings inside `approaches` (printed by the command):
 
 ```sh
 cargo build --release
-cargo bench -p crag-pack-core
+cargo bench -p climbid-data-core
 scripts/fetch_fixtures.sh state      # Geofabrik Wisconsin extract, ~300 MB
-python3 scripts/bench.py -n 3 -- target/release/crag-pack approaches areas/devils_lake.toml \
+python3 scripts/bench.py -n 3 -- target/release/climbid-data approaches areas/devils_lake.toml \
     --pack <pack.db> --osm fixtures/cache/wisconsin-latest.osm.pbf --dem fixtures/dem/devils_lake.tif
 python3 scripts/bench.py -n 3 --env RAYON_NUM_THREADS=1 -- <same command>
 ```

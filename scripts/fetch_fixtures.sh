@@ -76,7 +76,7 @@ fetch_osm() {
 (._; >;);
 out meta;"
   # Overpass answers 406 to curl's default User-Agent.
-  curl --fail --silent --show-error -A "crag-pack-fixtures/0.1" \
+  curl --fail --silent --show-error -A "climbid-data-fixtures/0.1" \
     --data-urlencode "data=$query" -o "$xml" "$OVERPASS_URL"
   if ! command -v osmium >/dev/null; then
     echo "error: osmium not found; install it (brew install osmium-tool) to convert $xml to PBF" >&2

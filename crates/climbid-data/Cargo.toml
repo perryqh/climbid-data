@@ -1,5 +1,5 @@
 [package]
-name = "crag-pack"
+name = "climbid-data"
 description = "CLI for building offline climbing packs"
 version.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ repository.workspace = true
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
-crag-pack-core = { version = "0.1.0", path = "../crag-pack-core" }
+climbid-data-core = { version = "0.1.0", path = "../climbid-data-core" }
 rusqlite = "0.43"
 
 [lints]

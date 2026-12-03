@@ -1,4 +1,4 @@
-# crag-pack
+# climbid-data
 
 Build offline climbing packs from open data: climbs from
 [OpenBeta](https://openbeta.io), trails and parking from
@@ -8,10 +8,10 @@ imagery. A pack contains a raster basemap (PMTiles), a SQLite database of
 climbs, a routable trail graph, and precomputed approach routes from parking
 to every crag.
 
-Built to feed [Crag Atlas](https://github.com/perryqh/crag-map), an offline
+Built to feed [ClimbID](https://github.com/perryqh/climbid), an offline
 Android climbing map.
 
-**[Live demo →](https://hertler.org/crag-pack/)** Click any crag at
+**[Live demo →](https://hertler.org/climbid-data/)** Click any crag at
 Devils Lake to see its approach from parking: walking time, distance, climb,
 the route, and the climbs on the wall. The page is static: it reads the pack's
 exported data and streams the basemaps straight out of the `.pmtiles` files
@@ -19,7 +19,7 @@ with HTTP range requests.
 
 ## Numbers
 
-- **One command, reproducible:** `crag-pack build` produces Devils Lake's
+- **One command, reproducible:** `climbid-data build` produces Devils Lake's
   whole pack (2,642 climbs, 438 crags, approaches for 389, 71 MB of
   basemaps) in 0.3 s from cache. Identical inputs give byte-identical files.
 - **Statewide input, park-sized memory:** reading OSM for one park from the
@@ -33,15 +33,15 @@ with HTTP range requests.
 Method and the full tables: [docs/benchmarks.md](docs/benchmarks.md).
 
 > Status: the full pipeline works end to end: OpenBeta ingest (matching
-> crag-map's Python exporter row for row), approach routing, and raster
+> climbid's Python exporter row for row), approach routing, and raster
 > basemaps packed as PMTiles, built by one command.
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `crates/crag-pack-core` | Library: all pipeline logic |
-| `crates/crag-pack` | CLI over the library |
+| `crates/climbid-data-core` | Library: all pipeline logic |
+| `crates/climbid-data` | CLI over the library |
 | `areas/` | One TOML config per area (OpenBeta root, bbox, raster zooms) |
 | `fixtures/` | Small real inputs for offline tests, see [fixtures/README.md](fixtures/README.md) |
 | `scripts/` | Fixture fetching, the Python parity reference, an SVG renderer for spot-checking approaches, and demo build/serve helpers |
@@ -53,11 +53,11 @@ Method and the full tables: [docs/benchmarks.md](docs/benchmarks.md).
 ```sh
 # Build a complete pack: pack.db, one .pmtiles per basemap, manifest.json.
 # Inputs come from the area config; API responses and tiles are cached
-# under .crag-pack-cache, so rebuilds are fast and work offline.
-crag-pack build areas/devils_lake.toml --out-dir packs/devils_lake
+# under .climbid-data-cache, so rebuilds are fast and work offline.
+climbid-data build areas/devils_lake.toml --out-dir packs/devils_lake
 
 # Same, from the checked-in OpenBeta snapshot and without fetching tiles
-crag-pack build areas/devils_lake.toml --out-dir packs/devils_lake \
+climbid-data build areas/devils_lake.toml --out-dir packs/devils_lake \
     --snapshot fixtures/openbeta/devils_lake.json --skip-tiles
 ```
 
@@ -65,27 +65,27 @@ The steps can also run one at a time:
 
 ```sh
 # Validate an area config
-crag-pack check-config areas/devils_lake.toml
+climbid-data check-config areas/devils_lake.toml
 
 # Walk the area's OpenBeta tree and write areas + climbs to a pack database.
-# Responses are cached under .crag-pack-cache/openbeta, so reruns are fast
+# Responses are cached under .climbid-data-cache/openbeta, so reruns are fast
 # and don't hit the API.
-crag-pack openbeta areas/devils_lake.toml -o devils_lake.db
+climbid-data openbeta areas/devils_lake.toml -o devils_lake.db
 
 # Build without the network: from the cache only, or from a snapshot file
-crag-pack openbeta areas/devils_lake.toml -o devils_lake.db --offline
-crag-pack openbeta areas/devils_lake.toml -o devils_lake.db \
+climbid-data openbeta areas/devils_lake.toml -o devils_lake.db --offline
+climbid-data openbeta areas/devils_lake.toml -o devils_lake.db \
     --snapshot fixtures/openbeta/devils_lake.json
 
 # Build the trail graph and compute approaches from parking to every leaf
 # area, adding them to the pack (--geojson writes them for a map viewer too)
-crag-pack approaches areas/devils_lake.toml --pack devils_lake.db \
+climbid-data approaches areas/devils_lake.toml --pack devils_lake.db \
     --osm fixtures/osm/devils_lake.osm.pbf --dem fixtures/dem/devils_lake.tif \
     --geojson approaches.geojson
 ```
 
 `pack.db` uses the same `area` / `climb` / `climb_fts` / `pack_meta` schema as
-Crag Atlas's Room database, so the app can use it as-is. `approaches` adds:
+ClimbID's Room database, so the app can use it as-is. `approaches` adds:
 
 | Table | Contents |
 | --- | --- |
@@ -96,7 +96,7 @@ Crag Atlas's Room database, so the app can use it as-is. `approaches` adds:
 ### Web demo
 
 `demo/` is a static page (MapLibre GL JS and the PMTiles protocol from a CDN,
-no build step). `crag-pack export-web <pack-dir> -o site/data` writes its data
+no build step). `climbid-data export-web <pack-dir> -o site/data` writes its data
 from a built pack: `pack.geojson` (trails, parking, crags, approach lines),
 `areas.json` (approaches and climbs per crag) and `pack.json` (name, bbox,
 stats, attribution).

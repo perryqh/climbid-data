@@ -3,11 +3,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use crag_pack_core::AreaConfig;
-use crag_pack_core::build::{BuildOptions, build};
-use crag_pack_core::openbeta::MemorySource;
-use crag_pack_core::tiles::{Endpoints, FetchPolicy, TileCache};
-use crag_pack_core::web;
+use climbid_data_core::AreaConfig;
+use climbid_data_core::build::{BuildOptions, build};
+use climbid_data_core::openbeta::MemorySource;
+use climbid_data_core::tiles::{Endpoints, FetchPolicy, TileCache};
+use climbid_data_core::web;
 use serde_json::Value;
 
 fn repo_path(rel: &str) -> PathBuf {
