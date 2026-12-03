@@ -42,9 +42,11 @@ can see exactly what changed.
 
 ### What readers should do
 
-1. Accept only the versions you were written for. Treat a missing or unknown
+1. Accept only the versions you were written for. Treat an unknown
    `schema_version` as an error with a clear message ("pack schema 2, this
-   reader supports 1"), not as a pack to open anyway.
+   reader supports 1"), not as a pack to open anyway. Packs built before
+   2026-12-03 have the version only in `manifest.json`, not in `pack_meta`;
+   read the manifest when the row is missing.
 2. Pin a copy of `schema/pack-v<N>.sql` in your repo and test your queries
    against a database created from it. When the version bumps, the pinned
    copy is what you diff against the new file.
