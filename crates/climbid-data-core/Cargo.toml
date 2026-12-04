@@ -1,6 +1,6 @@
 [package]
 name = "climbid-data-core"
-description = "Build climbing packs (areas, climbs, search index) from OpenBeta"
+description = "Build climbing packs (areas and climbs) from OpenBeta"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

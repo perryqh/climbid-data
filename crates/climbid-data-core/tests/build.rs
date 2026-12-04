@@ -54,7 +54,7 @@ fn builds_a_complete_pack() {
     assert_eq!(on_disk, m);
 
     let conn = rusqlite::Connection::open(out.join("pack.db")).unwrap();
-    for table in ["area", "climb", "climb_fts"] {
+    for table in ["area", "climb"] {
         let n: i64 = conn
             .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
             .unwrap();

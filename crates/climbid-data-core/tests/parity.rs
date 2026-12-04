@@ -1,10 +1,13 @@
 //! Parity with climbid's Python exporter.
 //!
 //! `fixtures/openbeta/devils_lake.python.db` was written by climbid's
-//! `tools/openbeta_export.py`, run offline against the checked-in snapshot
-//! (`scripts/python_reference_db.py`). The Rust ingest reads the same
-//! snapshot, and its database must match: same schema as Room sees it, same
-//! rows with the same rowids, same full-text index, same metadata.
+//! `tools/openbeta_export.py`, run offline against the checked-in snapshot.
+//! The Rust ingest reads the same snapshot, and its database must match: same
+//! column definitions, same rows with the same rowids, same metadata.
+//!
+//! The reference is frozen: it came from the Python exporter in the retired app
+//! repo, and nothing here regenerates it. Refreshing the snapshot breaks these tests; delete
+//! them and the `.python.db` then (see `fixtures/README.md`).
 
 use std::path::{Path, PathBuf};
 
@@ -61,10 +64,10 @@ fn assert_same(what: &str, rust: &[Vec<Value>], python: &[Vec<Value>]) {
 }
 
 #[test]
-fn schema_matches_what_room_validates() {
+fn table_definitions_match() {
     let d = dbs();
     for table in ["area", "climb", "pack_meta"] {
-        // cid, name, type, notnull, default, pk: the columns Room checks.
+        // cid, name, type, notnull, default, pk.
         let sql = format!("PRAGMA table_info({table})");
         assert_same(
             &format!("{table} schema"),
@@ -72,12 +75,6 @@ fn schema_matches_what_room_validates() {
             &rows(&d.python, &sql),
         );
     }
-    let fts = "SELECT sql FROM sqlite_master WHERE name = 'climb_fts'";
-    assert_same(
-        "climb_fts definition",
-        &rows(&d.rust, fts),
-        &rows(&d.python, fts),
-    );
 }
 
 #[test]
@@ -92,7 +89,6 @@ fn area_rows_match() {
 #[test]
 fn climb_rows_match() {
     let d = dbs();
-    // rowid matters: climb_fts is an external-content index keyed on it.
     let sql = "SELECT rowid, * FROM climb ORDER BY rowid";
     let rust = rows(&d.rust, sql);
     assert_eq!(rust.len(), 2642);
@@ -105,24 +101,4 @@ fn pack_meta_matches() {
     // schema_version postdates the Python exporter, which never wrote it.
     let sql = "SELECT key, value FROM pack_meta WHERE key != 'schema_version' ORDER BY key";
     assert_same("pack_meta", &rows(&d.rust, sql), &rows(&d.python, sql));
-}
-
-#[test]
-fn full_text_search_matches() {
-    let d = dbs();
-    // Names, grades, a prefix query, and a term with no hits.
-    for query in ["crack", "5.10*", "v3", "pine*", "zzzznotaclimb"] {
-        let sql =
-            format!("SELECT rowid FROM climb_fts WHERE climb_fts MATCH '{query}' ORDER BY rowid");
-        assert_same(
-            &format!("fts {query:?}"),
-            &rows(&d.rust, &sql),
-            &rows(&d.python, &sql),
-        );
-    }
-    let hits = rows(
-        &d.rust,
-        "SELECT rowid FROM climb_fts WHERE climb_fts MATCH 'crack'",
-    );
-    assert!(!hits.is_empty(), "expected some climbs named *crack*");
 }

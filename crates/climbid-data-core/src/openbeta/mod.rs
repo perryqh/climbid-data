@@ -3,11 +3,13 @@
 //!
 //! Where the data comes from is behind [`AreaSource`]: live HTTP
 //! ([`HttpSource`]), a directory of cached responses ([`DiskCache`]), or a
-//! snapshot file ([`MemorySource`]). The transformation rules match climbid's
-//! `tools/openbeta_export.py`, which a parity test checks row for row.
+//! snapshot file ([`MemorySource`], written by [`snapshot`]). The
+//! transformation rules match the retired app's Python exporter, which a parity
+//! test checks row for row against a frozen copy of its output.
 
 mod cache;
 mod http;
+mod snapshot;
 
 use std::collections::HashSet;
 
@@ -15,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 pub use cache::{DiskCache, MemorySource};
 pub use http::{HttpSource, RetryPolicy};
+pub use snapshot::{snapshot, utc_timestamp, write_snapshot};
 
 /// The `area` object returned by the `OpenBeta` GraphQL query, as received.
 /// Field names follow the API so cached responses keep its shape.
