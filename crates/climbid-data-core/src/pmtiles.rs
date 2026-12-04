@@ -55,11 +55,11 @@ pub enum PmTilesError {
 /// the position along the Hilbert curve at zoom `z`.
 ///
 /// # Panics
-/// Panics if `z > 31`, or `x` or `y` is outside zoom `z`'s grid.
+/// Panics if `z > MAX_GRID_ZOOM` (31), or `x` or `y` is outside zoom `z`'s grid.
 #[must_use]
 #[allow(clippy::many_single_char_names)] // the spec's own notation
 pub fn tile_id(z: u8, x: u32, y: u32) -> u64 {
-    assert!(z <= 31, "zoom {z} out of range");
+    assert!(z <= crate::tiles::MAX_GRID_ZOOM, "zoom {z} out of range");
     let n = 1u64 << z;
     assert!(
         u64::from(x) < n && u64::from(y) < n,
