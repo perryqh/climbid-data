@@ -12,15 +12,16 @@ use super::{Area, AreaSource, OpenBetaError};
 
 pub const DEFAULT_URL: &str = "https://api.openbeta.io/";
 
-/// The same query as climbid's `openbeta_export.py`, so cached responses
-/// and the parity fixture have identical shape.
+/// climbid's `openbeta_export.py` query plus each area's and climb's
+/// Mountain Project id (`mp_id`). Responses cached or snapshotted before the
+/// ids were added still parse; they just have none.
 const QUERY: &str = r"
 query AreaTree($uuid: ID!) {
   area(uuid: $uuid) {
     uuid
     areaName
     totalClimbs
-    metadata { lat lng }
+    metadata { lat lng mp_id }
     climbs {
       uuid
       name
@@ -28,7 +29,7 @@ query AreaTree($uuid: ID!) {
       type { trad sport bouldering tr aid mixed }
       safety
       content { description }
-      metadata { leftRightIndex }
+      metadata { leftRightIndex mp_id }
     }
     children { uuid }
   }

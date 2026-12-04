@@ -2,6 +2,7 @@
 //!
 //! The `area`, `climb`, `climb_fts` and `pack_meta` tables match, row for row,
 //! what the original Python exporter wrote (the parity test pins them).
+//! `mountain_project` came later and has no Python counterpart.
 //!
 //! The published contract for every table is `schema/pack-v2.sql`; the
 //! `schema_contract` test checks a built pack against it. Changing a table
@@ -47,6 +48,13 @@ CREATE TABLE pack_meta (
   key   TEXT NOT NULL,
   value TEXT,
   PRIMARY KEY(key)
+);
+
+CREATE TABLE mountain_project (
+  uuid  TEXT NOT NULL,
+  kind  TEXT NOT NULL,
+  mp_id TEXT NOT NULL,
+  PRIMARY KEY(uuid)
 );
 ";
 
@@ -140,6 +148,17 @@ pub fn write_to(conn: &mut Connection, tree: &AreaTree) -> Result<(), PackDbErro
             ])?;
         }
     }
+    {
+        let mut insert_mp =
+            tx.prepare("INSERT INTO mountain_project (uuid, kind, mp_id) VALUES (?1, ?2, ?3)")?;
+        let areas = tree.areas.iter().map(|a| (&a.uuid, "area", &a.mp_id));
+        let climbs = tree.climbs.iter().map(|c| (&c.uuid, "climb", &c.mp_id));
+        for (uuid, kind, mp_id) in areas.chain(climbs) {
+            if let Some(mp_id) = mp_id {
+                insert_mp.execute(params![uuid, kind, mp_id])?;
+            }
+        }
+    }
     // An external-content FTS4 table indexes nothing until rebuilt against
     // its backing table.
     tx.execute("INSERT INTO climb_fts(climb_fts) VALUES ('rebuild')", [])?;
@@ -225,6 +244,29 @@ mod tests {
                 ("max_depth".to_owned(), "1".to_owned()),
                 ("root_uuid".to_owned(), "root".to_owned()),
                 ("schema_version".to_owned(), "2".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn mountain_project_ids_get_their_own_table() {
+        let mut tree = sample_tree();
+        tree.areas[1].mp_id = Some("105731932".to_owned());
+        tree.climbs[1].mp_id = Some("105732012".to_owned());
+        let conn = mem_db(&tree);
+        let rows: Vec<(String, String, String)> = conn
+            .prepare("SELECT uuid, kind, mp_id FROM mountain_project ORDER BY uuid")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let own = |a: &str, b: &str, c: &str| (a.to_owned(), b.to_owned(), c.to_owned());
+        assert_eq!(
+            rows,
+            [
+                own("c2", "climb", "105732012"),
+                own("wall", "area", "105731932")
             ]
         );
     }

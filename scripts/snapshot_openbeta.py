@@ -25,7 +25,7 @@ query AreaTree($uuid: ID!) {
     uuid
     areaName
     totalClimbs
-    metadata { lat lng }
+    metadata { lat lng mp_id }
     climbs {
       uuid
       name
@@ -33,7 +33,7 @@ query AreaTree($uuid: ID!) {
       type { trad sport bouldering tr aid mixed }
       safety
       content { description }
-      metadata { leftRightIndex }
+      metadata { leftRightIndex mp_id }
     }
     children { uuid }
   }

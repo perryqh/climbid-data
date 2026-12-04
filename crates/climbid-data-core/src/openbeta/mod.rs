@@ -33,6 +33,10 @@ pub struct Area {
 pub struct AreaMetadata {
     pub lat: Option<f64>,
     pub lng: Option<f64>,
+    /// Mountain Project's id for this area, when it came from there. Responses
+    /// cached before this field was queried lack it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mp_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,6 +82,9 @@ pub struct Content {
 #[serde(rename_all = "camelCase")]
 pub struct ClimbMetadata {
     pub left_right_index: Option<i64>,
+    /// Mountain Project's id for this climb, when it came from there.
+    #[serde(rename = "mp_id", default, skip_serializing_if = "Option::is_none")]
+    pub mp_id: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -138,6 +145,8 @@ pub struct AreaRow {
     pub lat: Option<f64>,
     pub lng: Option<f64>,
     pub total_climbs: i64,
+    /// Goes to the `mountain_project` table, not `area`.
+    pub mp_id: Option<String>,
 }
 
 /// One row of the `climb` table.
@@ -153,6 +162,8 @@ pub struct ClimbRow {
     pub lat: Option<f64>,
     pub lng: Option<f64>,
     pub safety_rating: Option<String>,
+    /// Goes to the `mountain_project` table, not `climb`.
+    pub mp_id: Option<String>,
 }
 
 /// The whole tree, flattened in depth-first pre-order (parent before
@@ -215,7 +226,15 @@ fn area_row(area: &Area, parent_uuid: Option<String>, depth: u32) -> AreaRow {
         lat: area.metadata.lat,
         lng: area.metadata.lng,
         total_climbs: area.total_climbs,
+        mp_id: mp_id(area.metadata.mp_id.as_deref()),
     }
+}
+
+/// A Mountain Project id worth linking to: digits only. `OpenBeta` sends `""`
+/// for areas that didn't come from Mountain Project.
+fn mp_id(raw: Option<&str>) -> Option<String> {
+    let id = raw?.trim();
+    (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())).then(|| id.to_owned())
 }
 
 fn climb_row(climb: &Climb, area: &AreaRow) -> ClimbRow {
@@ -231,6 +250,7 @@ fn climb_row(climb: &Climb, area: &AreaRow) -> ClimbRow {
         lat: area.lat,
         lng: area.lng,
         safety_rating: safety_rating(climb.safety.as_deref()),
+        mp_id: mp_id(climb.metadata.as_ref().and_then(|m| m.mp_id.as_deref())),
     }
 }
 
@@ -282,6 +302,7 @@ pub(crate) mod tests {
             metadata: AreaMetadata {
                 lat: Some(43.4),
                 lng: Some(-89.7),
+                mp_id: None,
             },
             climbs,
             children: children
@@ -310,6 +331,7 @@ pub(crate) mod tests {
             }),
             metadata: Some(ClimbMetadata {
                 left_right_index: Some(3),
+                mp_id: None,
             }),
         }
     }
@@ -452,6 +474,27 @@ pub(crate) mod tests {
             m.lng.unwrap().to_bits(),
             (-89.724_494_999_999_99_f64).to_bits()
         );
+    }
+
+    #[test]
+    fn mountain_project_ids_are_read_and_blank_ones_dropped() {
+        let json = r#"{"uuid": "a", "areaName": "Wall", "totalClimbs": 1,
+            "metadata": {"lat": 43.4, "lng": -89.7, "mp_id": "105731932"},
+            "climbs": [
+              {"uuid": "c1", "name": "One", "grades": null, "type": {}, "safety": null,
+               "content": null, "metadata": {"leftRightIndex": 1, "mp_id": "105732012"}},
+              {"uuid": "c2", "name": "Two", "grades": null, "type": {}, "safety": null,
+               "content": null, "metadata": {"leftRightIndex": 2, "mp_id": ""}},
+              {"uuid": "c3", "name": "Three", "grades": null, "type": {}, "safety": null,
+               "content": null, "metadata": {"leftRightIndex": 3}}
+            ],
+            "children": []}"#;
+        let a: Area = serde_json::from_str(json).unwrap();
+        let tree = walk(&mut source(vec![a]), "a", |_| {}).unwrap();
+        assert_eq!(tree.areas[0].mp_id.as_deref(), Some("105731932"));
+        let ids: Vec<_> = tree.climbs.iter().map(|c| c.mp_id.as_deref()).collect();
+        assert_eq!(ids, [Some("105732012"), None, None]);
+        assert_eq!(mp_id(Some("12a")), None);
     }
 
     #[test]

@@ -68,6 +68,7 @@ See [`schema/pack-v2.sql`](../schema/pack-v2.sql) for the column definitions.
 | `climb` | Climbs in leaf areas: name, grade, type, description, left-to-right order, location, safety rating |
 | `climb_fts` | FTS4 index over `climb.name` and `climb.yds_grade` (external content, rowid = `climb.rowid`) |
 | `pack_meta` | Key/value rows (below) |
+| `mountain_project` | Mountain Project id for each area and climb that has one (`kind` is `area` or `climb`). Added within version 2, so older packs lack it; check `sqlite_master` before reading |
 
 `pack_meta` keys:
 
