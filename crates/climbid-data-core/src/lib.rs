@@ -1,5 +1,5 @@
-//! Core library for `climbid-data`: builds climbing packs (areas, climbs and
-//! a search index in `pack.db`) from `OpenBeta`. The `climbid-data` CLI is a
+//! Core library for `climbid-data`: builds climbing packs (areas and climbs
+//! in `pack.db`) from `OpenBeta`. The `climbid-data` CLI is a
 //! thin wrapper around this crate.
 
 pub mod bbox;

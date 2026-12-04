@@ -1,8 +1,8 @@
 # climbid-data
 
 Build climbing packs from [OpenBeta](https://openbeta.io): every area and
-climb below one OpenBeta root, in a SQLite `pack.db` with a full-text search
-index, plus a `manifest.json` with checksums.
+climb below one OpenBeta root, in a SQLite `pack.db`, plus a `manifest.json`
+with checksums.
 
 Built to feed [ClimbID](https://climbid.app), which identifies climbs from a
 photo of the wall. ClimbID reads climb names, grades and areas from the pack.
@@ -20,6 +20,9 @@ climbid-data build areas/devils_lake.toml --out-dir packs/devils_lake \
 
 # Validate an area config
 climbid-data check-config areas/devils_lake.toml
+
+# Snapshot the area's OpenBeta tree for offline builds and tests
+climbid-data snapshot areas/devils_lake.toml -o devils_lake.json
 
 # Just the database, from the API, the cache only, or a snapshot
 climbid-data openbeta areas/devils_lake.toml -o devils_lake.db
@@ -45,7 +48,7 @@ east = -89.655
 ## The pack
 
 ```text
-pack.db         areas, climbs, search index, pack_meta
+pack.db         areas, climbs, Mountain Project ids, pack_meta
 manifest.json   inputs, files (with checksums), stats, attribution
 ```
 
@@ -55,9 +58,10 @@ manifest's checksums match too. Nothing records the build time.
 
 The format, including the `schema_version` readers should check, is in
 [`docs/pack-format.md`](docs/pack-format.md). The `pack.db` tables are
-published as [`schema/pack-v2.sql`](schema/pack-v2.sql). Version 1 of the pack
-also held a trail graph, approach routes from parking and PMTiles basemaps;
-those were removed in version 2 and live on in the git history.
+published as [`schema/pack-v3.sql`](schema/pack-v3.sql). Older versions also
+held a full-text search index (removed in version 3) and a trail graph,
+approach routes from parking and PMTiles basemaps (removed in version 2); they
+live on in the git history.
 
 ## Layout
 
@@ -68,7 +72,7 @@ those were removed in version 2 and live on in the git history.
 | `areas/` | One TOML config per area |
 | `schema/` | The published `pack.db` schema, one file per version |
 | `fixtures/` | The OpenBeta snapshot and parity reference for offline tests, see [fixtures/README.md](fixtures/README.md) |
-| `scripts/` | Snapshot fetching, the Python parity reference, the boundary check |
+| `scripts/` | Fixture refresh and the boundary check |
 
 ## Development
 

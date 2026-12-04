@@ -2,13 +2,13 @@
 
 A pack is the directory `climbid-data build` writes. This page is the contract
 for anyone reading one. The `pack.db` tables are published as SQL in
-[`schema/pack-v2.sql`](../schema/pack-v2.sql).
+[`schema/pack-v3.sql`](../schema/pack-v3.sql).
 
 ## Files
 
 | File | Contents |
 | --- | --- |
-| `pack.db` | SQLite: areas, climbs, search index, `pack_meta` |
+| `pack.db` | SQLite: areas, climbs, Mountain Project ids, `pack_meta` |
 | `manifest.json` | What the pack is, what it was built from, and a checksum for every file |
 
 ## Schema version
@@ -17,13 +17,14 @@ One number, `schema_version`, covers the whole pack: the file layout,
 `manifest.json`'s fields and every `pack.db` table. It is written twice, so a
 reader holding only one file can still check it:
 
-- `manifest.json`: `"schema_version": 2`
-- `pack.db`: `SELECT value FROM pack_meta WHERE key = 'schema_version'` returns `'2'` (text)
+- `manifest.json`: `"schema_version": 3`
+- `pack.db`: `SELECT value FROM pack_meta WHERE key = 'schema_version'` returns `'3'` (text)
 
-The current version is **2**. Version 2 removed version 1's trail graph,
-parking, approaches and `.pmtiles` basemaps, and their manifest fields. The
-`area`, `climb`, `climb_fts` and `pack_meta` tables did not change, so a reader
-that only used those can accept both versions.
+The current version is **3**. Version 3 removed the `climb_fts` full-text
+index; nothing else changed, so a reader that never queried `climb_fts` can
+accept versions 2 and 3. Version 2 removed version 1's trail graph, parking,
+approaches and `.pmtiles` basemaps, and their manifest fields; its `area`,
+`climb` and `pack_meta` tables are the same as version 1's.
 
 ### When it changes
 
@@ -44,8 +45,8 @@ can see exactly what changed.
 ### What readers should do
 
 1. Accept only the versions you were written for. Treat an unknown
-   `schema_version` as an error with a clear message ("pack schema 3, this
-   reader supports 2"), not as a pack to open anyway. Packs built before
+   `schema_version` as an error with a clear message ("pack schema 4, this
+   reader supports 3"), not as a pack to open anyway. Packs built before
    2026-12-03 have the version only in `manifest.json`, not in `pack_meta`;
    read the manifest when the row is missing.
 2. Pin a copy of `schema/pack-v<N>.sql` in your repo and test your queries
@@ -60,13 +61,12 @@ checks that both copies of `schema_version` agree.
 
 ## `pack.db`
 
-See [`schema/pack-v2.sql`](../schema/pack-v2.sql) for the column definitions.
+See [`schema/pack-v3.sql`](../schema/pack-v3.sql) for the column definitions.
 
 | Table | Contents |
 | --- | --- |
 | `area` | OpenBeta areas below the pack's root: name, parent, depth, leaf flag, centroid, climb count |
 | `climb` | Climbs in leaf areas: name, grade, type, description, left-to-right order, location, safety rating |
-| `climb_fts` | FTS4 index over `climb.name` and `climb.yds_grade` (external content, rowid = `climb.rowid`) |
 | `pack_meta` | Key/value rows (below) |
 | `mountain_project` | Mountain Project id for each area and climb that has one (`kind` is `area` or `climb`). Added within version 2, so older packs lack it; check `sqlite_master` before reading |
 
@@ -85,7 +85,7 @@ names or rowids, to refer to an area or climb from outside the pack.
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "pack_id": "devils_lake",
   "name": "Devils Lake",
   "generator": "climbid-data 0.1.0",

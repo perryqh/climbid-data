@@ -8,7 +8,7 @@ use climbid_data_core::openbeta::{
 };
 use climbid_data_core::{AreaConfig, packdb};
 
-/// Build climbing packs (areas, climbs and a search index in `pack.db`)
+/// Build climbing packs (areas and climbs in `pack.db`)
 /// from `OpenBeta`.
 #[derive(Parser)]
 #[command(version, about)]
@@ -38,13 +38,23 @@ enum Command {
         /// Never touch the network; fail on any cache miss.
         #[arg(long)]
         offline: bool,
-        /// Read areas from a snapshot file (see
-        /// `scripts/snapshot_openbeta.py`) instead of the API or cache.
+        /// Read areas from a snapshot file (see `climbid-data snapshot`)
+        /// instead of the API or cache.
         #[arg(long, conflicts_with = "offline")]
         snapshot: Option<PathBuf>,
     },
-    /// Build a complete pack in one directory: `pack.db` (areas, climbs,
-    /// search index) and `manifest.json`. Rebuilds reuse cached API responses.
+    /// Fetch the area's whole `OpenBeta` tree from the API (no cache) and
+    /// write it as a snapshot file, the offline input for `--snapshot` and the
+    /// test fixtures.
+    Snapshot {
+        /// Path to an area TOML file.
+        config: PathBuf,
+        /// Snapshot file to write (replaced if it exists).
+        #[arg(short, long)]
+        out: PathBuf,
+    },
+    /// Build a complete pack in one directory: `pack.db` (areas, climbs) and
+    /// `manifest.json`. Rebuilds reuse cached API responses.
     Build {
         /// Path to an area TOML file.
         config: PathBuf,
@@ -66,6 +76,7 @@ enum Command {
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::CheckConfig { path } => check_config(&path),
+        Command::Snapshot { config, out } => write_snapshot(&config, &out),
         Command::Build {
             config,
             out_dir,
@@ -126,6 +137,22 @@ fn walk(src: &mut impl AreaSource, cfg: &AreaConfig) -> Result<AreaTree> {
     };
     openbeta::walk(src, &cfg.openbeta_root, progress)
         .with_context(|| format!("walking OpenBeta tree from {}", cfg.openbeta_root))
+}
+
+fn write_snapshot(config: &Path, out: &Path) -> Result<()> {
+    let cfg = AreaConfig::load(config)?;
+    let mut http = HttpSource::new(RetryPolicy::default())?.on_retry(|uuid, why, wait| {
+        eprintln!("  retrying {uuid} after {why}; waiting {wait:?}");
+    });
+    let fetched_at = openbeta::utc_timestamp(std::time::SystemTime::now());
+    let doc = openbeta::snapshot(&mut http, &cfg.openbeta_root, &fetched_at, |n, name| {
+        eprintln!("{n:4}  {name}");
+    })
+    .with_context(|| format!("snapshotting OpenBeta tree from {}", cfg.openbeta_root))?;
+    openbeta::write_snapshot(out, &doc)?;
+    let areas = doc["areas"].as_object().map_or(0, serde_json::Map::len);
+    println!("wrote {areas} areas to {}", out.display());
+    Ok(())
 }
 
 fn report_cache<S: AreaSource>(cache: &DiskCache<S>) {

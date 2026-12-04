@@ -1,7 +1,7 @@
 //! `climbid-data build`: everything for one area, in one directory.
 //!
 //! ```text
-//! <out>/pack.db           areas, climbs, search index
+//! <out>/pack.db           areas, climbs, Mountain Project ids
 //! <out>/manifest.json     what's inside, where it came from, checksums
 //! ```
 //!
@@ -24,9 +24,10 @@ use crate::packdb::{self, PackDbError};
 ///
 /// Written to `manifest.json` and to `pack_meta.schema_version` in pack.db.
 /// The tables for each version are published in `schema/pack-v<N>.sql`.
-/// Version 2 dropped the trail graph, approaches and basemaps of version 1;
-/// its `area`, `climb`, `climb_fts` and `pack_meta` tables are unchanged.
-pub const PACK_SCHEMA_VERSION: u32 = 2;
+/// Version 2 dropped the trail graph, approaches and basemaps of version 1.
+/// Version 3 dropped the `climb_fts` search index; `area`, `climb`,
+/// `pack_meta` and `mountain_project` are unchanged since version 2.
+pub const PACK_SCHEMA_VERSION: u32 = 3;
 
 pub struct BuildOptions {
     pub out_dir: PathBuf,

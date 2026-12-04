@@ -1,4 +1,4 @@
-//! A built pack.db matches the published schema, `schema/pack-v2.sql`.
+//! A built pack.db matches the published schema, `schema/pack-v3.sql`.
 //!
 //! Consumers pin a copy of that file and test their queries against it, so
 //! this is the test that keeps the file honest: same tables, and for each
@@ -12,7 +12,7 @@ use climbid_data_core::build::{BuildOptions, PACK_SCHEMA_VERSION, build};
 use climbid_data_core::openbeta::MemorySource;
 use rusqlite::Connection;
 
-const PUBLISHED: &str = include_str!("../../../schema/pack-v2.sql");
+const PUBLISHED: &str = include_str!("../../../schema/pack-v3.sql");
 
 fn repo_path(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -6,7 +6,7 @@ Read this before writing code. It applies to every agent (Claude, Grok, Codex, C
 
 climbid-data is the open data pipeline for [ClimbID](https://climbid.app): it turns OpenBeta areas and climbs into a `pack.db`. ClimbID itself (the web app and photo identification) is a separate, closed-source service. Its code does not belong here.
 
-The only interface is the pack: `pack.db` and `manifest.json`, written here and read by the service. Format: [`docs/pack-format.md`](docs/pack-format.md), tables in [`schema/pack-v2.sql`](schema/pack-v2.sql). The service pins a copy of that file and checks it against this repo's main.
+The only interface is the pack: `pack.db` and `manifest.json`, written here and read by the service. Format: [`docs/pack-format.md`](docs/pack-format.md), tables in [`schema/pack-v3.sql`](schema/pack-v3.sql). The service pins a copy of that file and checks it against this repo's main.
 
 ## Belongs in climbid-data
 

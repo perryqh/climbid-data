@@ -10,7 +10,7 @@ use serde::Deserialize;
 use super::{Area, AreaSource, OpenBetaError};
 
 /// Areas held in memory, keyed by UUID. Built from a snapshot file written by
-/// `scripts/snapshot_openbeta.py`, or from areas directly in tests.
+/// `climbid-data snapshot`, or from areas directly in tests.
 #[derive(Debug, Default)]
 pub struct MemorySource {
     areas: HashMap<String, Area>,

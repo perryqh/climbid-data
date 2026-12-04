@@ -1,10 +1,11 @@
 //! Writes `pack.db`, the pack's SQLite database.
 //!
-//! The `area`, `climb`, `climb_fts` and `pack_meta` tables match, row for row,
-//! what the original Python exporter wrote (the parity test pins them).
-//! `mountain_project` came later and has no Python counterpart.
+//! The `area`, `climb` and `pack_meta` tables match, row for row, what the
+//! original Python exporter wrote (the parity test pins them against a frozen
+//! copy of its output). `mountain_project` came later and has no Python
+//! counterpart.
 //!
-//! The published contract for every table is `schema/pack-v2.sql`; the
+//! The published contract for every table is `schema/pack-v3.sql`; the
 //! `schema_contract` test checks a built pack against it. Changing a table
 //! here means changing that file and, if the change breaks readers, bumping
 //! [`PACK_SCHEMA_VERSION`](crate::build::PACK_SCHEMA_VERSION).
@@ -41,8 +42,6 @@ CREATE TABLE climb (
   safety_rating    TEXT,
   PRIMARY KEY(uuid)
 );
-
-CREATE VIRTUAL TABLE climb_fts USING fts4(name, yds_grade, content='climb');
 
 CREATE TABLE pack_meta (
   key   TEXT NOT NULL,
@@ -159,9 +158,6 @@ pub fn write_to(conn: &mut Connection, tree: &AreaTree) -> Result<(), PackDbErro
             }
         }
     }
-    // An external-content FTS4 table indexes nothing until rebuilt against
-    // its backing table.
-    tx.execute("INSERT INTO climb_fts(climb_fts) VALUES ('rebuild')", [])?;
     tx.execute(
         "INSERT INTO pack_meta (key, value) VALUES ('max_depth', ?1)",
         [tree.max_depth.to_string()],
@@ -243,7 +239,7 @@ mod tests {
             [
                 ("max_depth".to_owned(), "1".to_owned()),
                 ("root_uuid".to_owned(), "root".to_owned()),
-                ("schema_version".to_owned(), "2".to_owned())
+                ("schema_version".to_owned(), "3".to_owned())
             ]
         );
     }
@@ -272,17 +268,17 @@ mod tests {
     }
 
     #[test]
-    fn full_text_search_finds_climbs_by_name() {
+    fn has_no_full_text_index() {
+        // Dropped in schema version 3: only the old Android app searched it.
         let conn = mem_db(&sample_tree());
-        let uuid: String = conn
+        let n: i64 = conn
             .query_row(
-                "SELECT c.uuid FROM climb_fts f JOIN climb c ON c.rowid = f.rowid
-                 WHERE climb_fts MATCH 'pine'",
+                "SELECT count(*) FROM sqlite_master WHERE name LIKE 'climb_fts%'",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
-        assert_eq!(uuid, "c2");
+        assert_eq!(n, 0);
     }
 
     #[test]
