@@ -1,4 +1,4 @@
-//! A built pack.db matches the published schema, `schema/pack-v1.sql`.
+//! A built pack.db matches the published schema, `schema/pack-v2.sql`.
 //!
 //! Consumers pin a copy of that file and test their queries against it, so
 //! this is the test that keeps the file honest: same tables, and for each
@@ -10,10 +10,9 @@ use std::path::{Path, PathBuf};
 use climbid_data_core::AreaConfig;
 use climbid_data_core::build::{BuildOptions, PACK_SCHEMA_VERSION, build};
 use climbid_data_core::openbeta::MemorySource;
-use climbid_data_core::tiles::{Endpoints, FetchPolicy, TileCache};
 use rusqlite::Connection;
 
-const PUBLISHED: &str = include_str!("../../../schema/pack-v1.sql");
+const PUBLISHED: &str = include_str!("../../../schema/pack-v2.sql");
 
 fn repo_path(rel: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -64,16 +63,7 @@ fn built_pack_matches_published_schema() {
     let cfg = AreaConfig::load(&repo_path("areas/devils_lake.toml")).unwrap();
     let opts = BuildOptions {
         out_dir: out.clone(),
-        osm: repo_path("fixtures/osm/devils_lake.osm.pbf"),
-        dem: repo_path("fixtures/dem/devils_lake.tif"),
         openbeta_input: "snapshot devils_lake.json".into(),
-        tile_cache: TileCache::new(dir.path().join("cache")),
-        endpoints: Endpoints {
-            usgs_basemap: "http://127.0.0.1:9".into(),
-            naip_export: "http://127.0.0.1:9".into(),
-        },
-        fetch: FetchPolicy::default(),
-        skip_tiles: true,
     };
     let mut src =
         MemorySource::from_snapshot(&repo_path("fixtures/openbeta/devils_lake.json")).unwrap();

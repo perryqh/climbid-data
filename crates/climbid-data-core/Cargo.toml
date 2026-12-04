@@ -1,6 +1,6 @@
 [package]
 name = "climbid-data-core"
-description = "Build offline climbing packs (climbs, trail graph, approaches, tiles) from OpenBeta, OSM and USGS data"
+description = "Build climbing packs (areas, climbs, search index) from OpenBeta"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,31 +8,20 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-flate2 = "1.1.11"
-osmpbf = "0.3.8"
-rayon = "1.12.0"
 reqwest = { version = "0.13.5", features = ["blocking", "json"] }
-rstar = "0.14.0"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 sha2 = "0.11.3"
 thiserror = "2.0.21"
-tiff = "0.11.3"
 toml = "1.2.3"
 
 [lints]
 workspace = true
 
 [dev-dependencies]
-criterion = "0.8.2"
 mockito = "1.7.2"
-pmtiles = { version = "0.28.1", features = ["mmap-async-tokio"] }
 proptest = "1.12.0"
 rusty-hook = "0.11"
 tempfile = "3.27.0"
-tokio = { version = "1.54.1", features = ["rt", "macros"] }
 
-[[bench]]
-name = "pipeline"
-harness = false

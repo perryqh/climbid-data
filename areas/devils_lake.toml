@@ -1,4 +1,4 @@
-# Devils Lake State Park, WI. Same root and bbox the climbid Python tools use.
+# Devils Lake State Park, WI.
 name = "Devils Lake"
 slug = "devils_lake"
 openbeta_root = "bf4481e8-d698-5b5f-a46d-81f807c26d7d"
@@ -8,39 +8,3 @@ south = 43.385
 west = -89.765
 north = 43.440
 east = -89.655
-
-# Local inputs, relative to this file. Refresh with scripts/fetch_fixtures.sh.
-[inputs]
-osm = "../fixtures/osm/devils_lake.osm.pbf"
-dem = "../fixtures/dem/devils_lake.tif"
-
-# Aerial imagery: USGS ImageryOnly through z16 (the XYZ service has no
-# higher zooms here), then NAIP for cliff-base detail. climbid's bundled
-# pack used USGSImageryTopo, which The National Map has since retired.
-[[basemap]]
-name = "imagery"
-[[basemap.source]]
-kind = "usgs_xyz"
-service = "USGSImageryOnly"
-min_zoom = 13
-max_zoom = 16
-[[basemap.source]]
-kind = "naip"
-min_zoom = 17
-max_zoom = 18
-
-# Classic USGS topo with contours.
-[[basemap]]
-name = "topo"
-[[basemap.source]]
-kind = "usgs_xyz"
-service = "USGSTopo"
-min_zoom = 13
-max_zoom = 16
-
-# Optional; these are the defaults.
-[approach]
-max_snap_m = 250
-parkings_per_area = 3
-speed_model = "tobler"   # or "naismith"
-off_trail_factor = 0.6

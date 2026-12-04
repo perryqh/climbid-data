@@ -1,6 +1,6 @@
 [package]
 name = "climbid-data"
-description = "CLI for building offline climbing packs"
+description = "CLI for building climbing packs from OpenBeta"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
