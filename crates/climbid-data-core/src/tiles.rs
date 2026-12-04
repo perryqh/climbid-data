@@ -112,11 +112,27 @@ impl Default for Endpoints {
     }
 }
 
+/// Highest zoom whose XYZ grid fits in `u32` tile coordinates (and the
+/// highest `PMTiles` addresses, see [`crate::pmtiles::tile_id`]).
+pub const MAX_GRID_ZOOM: u8 = 31;
+
+/// Tiles along one side of zoom `z`'s grid, as `f64`.
+///
+/// # Panics
+/// Panics if `z > MAX_GRID_ZOOM`.
+fn grid_size(z: u8) -> f64 {
+    assert!(z <= MAX_GRID_ZOOM, "zoom {z} out of range");
+    f64::from(1u32 << z)
+}
+
 /// The XYZ tile containing (lat, lon) at zoom `z`.
+///
+/// # Panics
+/// Panics if `z > MAX_GRID_ZOOM`.
 #[must_use]
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // clamped to the grid
 pub fn tile_at(lat: f64, lon: f64, z: u8) -> (u32, u32) {
-    let n = f64::from(1u32 << z);
+    let n = grid_size(z);
     let lat = lat.to_radians();
     let x = ((lon + 180.0) / 360.0 * n).floor();
     let y = ((1.0 - (lat.tan() + 1.0 / lat.cos()).ln() / PI) / 2.0 * n).floor();
@@ -125,6 +141,9 @@ pub fn tile_at(lat: f64, lon: f64, z: u8) -> (u32, u32) {
 }
 
 /// Every tile at zoom `z` that intersects `bbox`.
+///
+/// # Panics
+/// Panics if `z > MAX_GRID_ZOOM`.
 #[must_use]
 pub fn tiles_in_bbox(bbox: &Bbox, z: u8) -> Vec<(u32, u32)> {
     let (x0, y1) = tile_at(bbox.south(), bbox.west(), z);
@@ -135,9 +154,12 @@ pub fn tiles_in_bbox(bbox: &Bbox, z: u8) -> Vec<(u32, u32)> {
 }
 
 /// Web Mercator bounds of a tile: (minx, miny, maxx, maxy) in meters.
+///
+/// # Panics
+/// Panics if `z > MAX_GRID_ZOOM`.
 #[must_use]
 pub fn mercator_bounds(z: u8, x: u32, y: u32) -> (f64, f64, f64, f64) {
-    let size = 2.0 * ORIGIN_SHIFT / f64::from(1u32 << z);
+    let size = 2.0 * ORIGIN_SHIFT / grid_size(z);
     let minx = -ORIGIN_SHIFT + f64::from(x) * size;
     let maxy = ORIGIN_SHIFT - f64::from(y) * size;
     (minx, maxy - size, minx + size, maxy)
@@ -549,6 +571,10 @@ mod tests {
     fn tile_math_matches_known_values() {
         // Devils Lake at z13 (matches climbid's Python tool).
         assert_eq!(tile_at(43.44, -89.765, 13), (2053, 2996));
+        // The deepest grid u32 holds: no shift overflow, corners clamp onto it.
+        let last = (1u32 << MAX_GRID_ZOOM) - 1;
+        assert_eq!(tile_at(89.0, 179.999_999_9, MAX_GRID_ZOOM), (last, 0));
+        assert_eq!(tile_at(-89.0, -180.0, MAX_GRID_ZOOM), (0, last));
         assert_eq!(tile_at(43.385, -89.655, 13), (2055, 2998));
         // Same tile counts as climbid's tools/build_mbtiles.py.
         assert_eq!(tiles_in_bbox(&bbox(), 13).len(), 9);
@@ -564,6 +590,26 @@ mod tests {
         );
         let (west, _, east, north) = mercator_bounds(1, 1, 0);
         assert_eq!((west, east, north), (0.0, ORIGIN_SHIFT, ORIGIN_SHIFT));
+    }
+
+    #[test]
+    fn mercator_bounds_at_the_deepest_grid() {
+        let last = (1u32 << MAX_GRID_ZOOM) - 1;
+        let (_, south, east, _) = mercator_bounds(MAX_GRID_ZOOM, last, last);
+        assert!((east - ORIGIN_SHIFT).abs() < 1e-6, "{east}");
+        assert!((south + ORIGIN_SHIFT).abs() < 1e-6, "{south}");
+    }
+
+    #[test]
+    #[should_panic(expected = "zoom 32 out of range")]
+    fn tile_at_refuses_zooms_past_the_grid() {
+        let _ = tile_at(43.4, -89.7, 32);
+    }
+
+    #[test]
+    #[should_panic(expected = "zoom 255 out of range")]
+    fn mercator_bounds_refuses_zooms_past_the_grid() {
+        let _ = mercator_bounds(255, 0, 0);
     }
 
     #[test]
