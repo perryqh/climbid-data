@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Repo boundary check (see AGENTS.md)
         run: bash scripts/check_boundaries.sh
+      - name: Boundary check script tests
+        run: bash scripts/test_check_boundaries.sh
       # rust-toolchain.toml pins the version; rustup installs it on first use.
       - name: Install toolchain
         run: rustup show active-toolchain || rustup toolchain install
