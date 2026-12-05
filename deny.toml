@@ -1,0 +1,42 @@
+# cargo-deny (https://embarkstudios.github.io/cargo-deny/): CI's `dependencies`
+# job runs `cargo deny check advisories licenses sources bans` on every push and
+# pull request. Dependabot (.github/dependabot.yml) opens the update PRs that
+# fix what this finds.
+
+[graph]
+# CI builds on Linux and macOS.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
+all-features = true
+
+[advisories]
+# Any RustSec vulnerability, unsound or unmaintained notice for a crate in the
+# build fails it. To accept one knowingly, add its id with a reason:
+#   ignore = [{ id = "RUSTSEC-0000-0000", reason = "..." }]
+unmaintained = "workspace"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Licenses compatible with shipping this crate as MIT OR Apache-2.0.
+allow = [
+  "Apache-2.0",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
