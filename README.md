@@ -98,7 +98,11 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 scripts/fetch_fixtures.sh        # refresh the OpenBeta snapshot (needs network)
+cargo deny check                 # advisories, licenses, sources (cargo install cargo-deny)
 ```
+
+CI runs `cargo deny` (rules in `deny.toml`) on every push and pull request, and
+Dependabot opens weekly update PRs for crates and GitHub Actions.
 
 ## License
 

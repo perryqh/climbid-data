@@ -45,3 +45,20 @@ jobs:
           cat target/pack/manifest.json
           cargo run --locked -p climbid-data -- diff target/devils_lake.db target/pack/pack.db \
             --fail-on-removed
+
+  # Known vulnerabilities (RustSec), licenses, and crate sources (deny.toml).
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: cargo-deny
+      # From crates.io, so no third-party action; rust-cache keeps the binary.
+      - name: Install cargo-deny
+        run: command -v cargo-deny || cargo install cargo-deny --locked --version 0.22.3
+      - name: cargo deny
+        run: cargo deny --locked check advisories licenses sources bans
