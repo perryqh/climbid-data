@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
@@ -6,7 +7,7 @@ use climbid_data_core::build::{self, BuildOptions};
 use climbid_data_core::openbeta::{
     self, AreaRow, AreaSource, AreaTree, DiskCache, HttpSource, MemorySource, RetryPolicy,
 };
-use climbid_data_core::{AreaConfig, packdb};
+use climbid_data_core::{AreaConfig, diff, packdb};
 
 /// Build climbing packs (areas and climbs in `pack.db`)
 /// from `OpenBeta`.
@@ -71,10 +72,62 @@ enum Command {
         #[arg(long, default_value = ".climbid-data-cache")]
         cache_dir: PathBuf,
     },
+    /// Compare two `pack.db` files: climbs and areas removed, added, renamed,
+    /// moved or regraded. Run it before replacing a pack, since anything that
+    /// refers to a removed climb's id is left pointing at nothing.
+    Diff {
+        /// The pack in use now.
+        old: PathBuf,
+        /// The pack that would replace it.
+        new: PathBuf,
+        /// Print JSON instead of Markdown.
+        #[arg(long)]
+        json: bool,
+        /// Exit with status 2 if any climb or area id was removed.
+        #[arg(long)]
+        fail_on_removed: bool,
+    },
 }
 
-fn main() -> Result<()> {
+/// Exit status of `diff --fail-on-removed` when ids were removed, so scripts
+/// can tell it apart from an error (status 1).
+const EXIT_IDS_REMOVED: u8 = 2;
+
+fn main() -> Result<ExitCode> {
     match Cli::parse().command {
+        Command::Diff {
+            old,
+            new,
+            json,
+            fail_on_removed,
+        } => diff_packs(&old, &new, json, fail_on_removed),
+        other => run(other).map(|()| ExitCode::SUCCESS),
+    }
+}
+
+fn diff_packs(old: &Path, new: &Path, json: bool, fail_on_removed: bool) -> Result<ExitCode> {
+    let d = diff::diff_files(old, new)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&d)?);
+    } else {
+        print!("{}", d.to_markdown());
+    }
+    if fail_on_removed && d.removes_ids() {
+        eprintln!(
+            "{} climbs and {} areas in {} are not in {}",
+            d.removed_climbs.len(),
+            d.removed_areas.len(),
+            old.display(),
+            new.display()
+        );
+        return Ok(ExitCode::from(EXIT_IDS_REMOVED));
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn run(command: Command) -> Result<()> {
+    match command {
+        Command::Diff { .. } => unreachable!("main runs diff itself"),
         Command::CheckConfig { path } => check_config(&path),
         Command::Snapshot { config, out } => write_snapshot(&config, &out),
         Command::Build {

@@ -218,3 +218,186 @@ fn build_writes_a_pack_directory() {
         "no basemaps any more"
     );
 }
+
+/// Writes the fixture pack.db to `dir/name` via `climbid-data openbeta`.
+fn fixture_pack(dir: &Path, name: &str) -> std::path::PathBuf {
+    let db = dir.join(name);
+    let out = climbid_data()
+        .arg("openbeta")
+        .arg(repo_root().join("areas/devils_lake.toml"))
+        .arg("-o")
+        .arg(&db)
+        .arg("--snapshot")
+        .arg(repo_root().join(SNAPSHOT))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    db
+}
+
+/// The fixture pack minus one climb, with another renamed: what a later
+/// `OpenBeta` snapshot might give. Returns the pack and the removed climb's
+/// (uuid, name).
+fn edited_pack(dir: &Path) -> (std::path::PathBuf, String, String) {
+    let db = fixture_pack(dir, "new.db");
+    let conn = rusqlite::Connection::open(&db).unwrap();
+    let (uuid, name): (String, String) = conn
+        .query_row(
+            "SELECT uuid, name FROM climb ORDER BY uuid LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    conn.execute("DELETE FROM climb WHERE uuid = ?1", [&uuid])
+        .unwrap();
+    conn.execute(
+        "UPDATE climb SET name = 'Renamed In Test' \
+         WHERE uuid = (SELECT uuid FROM climb ORDER BY uuid DESC LIMIT 1)",
+        [],
+    )
+    .unwrap();
+    (db, uuid, name)
+}
+
+#[test]
+fn diff_of_identical_packs_reports_no_changes() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = fixture_pack(dir.path(), "a.db");
+    let b = fixture_pack(dir.path(), "b.db");
+    let out = climbid_data()
+        .arg("diff")
+        .arg(&a)
+        .arg(&b)
+        .arg("--fail-on-removed")
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        stdout.contains("- Old: 529 areas, 2642 climbs, schema 3"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("No areas or climbs changed."), "{stdout}");
+}
+
+#[test]
+fn diff_lists_removed_and_renamed_climbs() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = fixture_pack(dir.path(), "old.db");
+    let (new, uuid, name) = edited_pack(dir.path());
+    let out = climbid_data()
+        .arg("diff")
+        .arg(&old)
+        .arg(&new)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0), "removals alone don't fail");
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("- New: 529 areas, 2641 climbs"), "{stdout}");
+    assert!(stdout.contains("## Removed climbs (1)"), "{stdout}");
+    assert!(
+        stdout.contains(&format!("- {name} `{uuid}` in ")),
+        "{stdout}"
+    );
+    assert!(stdout.contains("## Renamed climbs (1)"), "{stdout}");
+    assert!(stdout.contains("→ Renamed In Test `"), "{stdout}");
+    assert!(!stdout.contains("Added climbs"), "{stdout}");
+}
+
+#[test]
+fn diff_fail_on_removed_exits_2() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = fixture_pack(dir.path(), "old.db");
+    let (new, _, _) = edited_pack(dir.path());
+    let out = climbid_data()
+        .arg("diff")
+        .arg(&old)
+        .arg(&new)
+        .arg("--fail-on-removed")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("1 climbs and 0 areas in"), "{stderr}");
+    // The report still prints, so a script can show it.
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("## Removed climbs (1)"), "{stdout}");
+
+    // Adding climbs is not a removal: reversed, the diff passes.
+    let out = climbid_data()
+        .arg("diff")
+        .arg(&new)
+        .arg(&old)
+        .arg("--fail-on-removed")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let stdout = String::from_utf8(out.stdout).unwrap();
+    assert!(stdout.contains("## Added climbs (1)"), "{stdout}");
+}
+
+#[test]
+fn diff_json_is_machine_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let old = fixture_pack(dir.path(), "old.db");
+    let (new, uuid, _) = edited_pack(dir.path());
+    let out = climbid_data()
+        .arg("diff")
+        .arg(&old)
+        .arg(&new)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["old"]["climbs"], 2642);
+    assert_eq!(v["new"]["climbs"], 2641);
+    assert_eq!(v["new"]["schema_version"], "3");
+    assert_eq!(v["removed_climbs"].as_array().unwrap().len(), 1);
+    assert_eq!(v["removed_climbs"][0]["uuid"], uuid.as_str());
+    assert_eq!(v["renamed_climbs"][0]["new_name"], "Renamed In Test");
+    assert_eq!(v["added_climbs"], serde_json::json!([]));
+}
+
+#[test]
+fn diff_fails_clearly_on_a_missing_or_wrong_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let good = fixture_pack(dir.path(), "good.db");
+    let missing = dir.path().join("missing.db");
+    let out = climbid_data()
+        .arg("diff")
+        .arg(&missing)
+        .arg(&good)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(stderr.contains("missing.db: no such file"), "{stderr}");
+
+    let not_a_pack = dir.path().join("other.db");
+    rusqlite::Connection::open(&not_a_pack)
+        .unwrap()
+        .execute_batch("CREATE TABLE t (x)")
+        .unwrap();
+    let out = climbid_data()
+        .arg("diff")
+        .arg(&good)
+        .arg(&not_a_pack)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert!(
+        stderr.contains("other.db: not a pack.db (no area table)"),
+        "{stderr}"
+    );
+}

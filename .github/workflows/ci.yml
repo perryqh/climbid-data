@@ -32,6 +32,8 @@ jobs:
         run: cargo clippy --all-targets --all-features --locked -- -D warnings
       - name: Test
         run: cargo test --all-features --locked
+      - name: Publish script tests
+        run: bash scripts/test_publish_pack.sh target/debug/climbid-data
       - name: CLI smoke test
         run: |
           cargo run --locked -p climbid-data -- --help
@@ -41,6 +43,8 @@ jobs:
           cargo run --locked -p climbid-data -- build areas/devils_lake.toml \
             --out-dir target/pack --snapshot fixtures/openbeta/devils_lake.json
           cat target/pack/manifest.json
+          cargo run --locked -p climbid-data -- diff target/devils_lake.db target/pack/pack.db \
+            --fail-on-removed
 
   # Known vulnerabilities (RustSec), licenses, and crate sources (deny.toml).
   dependencies:
