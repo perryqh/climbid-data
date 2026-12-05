@@ -18,6 +18,10 @@ climbid-data build areas/devils_lake.toml --out-dir packs/devils_lake
 climbid-data build areas/devils_lake.toml --out-dir packs/devils_lake \
     --snapshot fixtures/openbeta/devils_lake.json
 
+# What changed between two packs (removed, renamed, moved, regraded climbs).
+# --fail-on-removed exits 2 if any climb or area id is gone; --json for scripts.
+climbid-data diff old/pack.db packs/devils_lake/pack.db --fail-on-removed
+
 # Validate an area config
 climbid-data check-config areas/devils_lake.toml
 
@@ -63,6 +67,15 @@ held a full-text search index (removed in version 3) and a trail graph,
 approach routes from parking and PMTiles basemaps (removed in version 2); they
 live on in the git history.
 
+## Published packs
+
+A weekly workflow rebuilds each area from a fresh OpenBeta snapshot and, when
+`pack.db` changed, publishes it as a [GitHub release](https://github.com/perryqh/climbid-data/releases)
+with its manifest, the snapshot it was built from and a diff against the
+previous release. Every published pack is kept. See
+[Published packs](docs/pack-format.md#published-packs) for tags and how to
+install one.
+
 ## Layout
 
 | Path | What |
@@ -72,7 +85,7 @@ live on in the git history.
 | `areas/` | One TOML config per area |
 | `schema/` | The published `pack.db` schema, one file per version |
 | `fixtures/` | The OpenBeta snapshot and parity reference for offline tests, see [fixtures/README.md](fixtures/README.md) |
-| `scripts/` | Fixture refresh and the boundary check |
+| `scripts/` | Fixture refresh, release publishing and the boundary check |
 
 ## Development
 

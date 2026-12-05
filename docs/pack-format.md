@@ -102,6 +102,49 @@ names or rowids, to refer to an area or climb from outside the pack.
 `bbox` is `[west, south, east, north]` in degrees. Builds are reproducible: nothing in the
 pack records the build time, so the same inputs give the same checksums.
 
+## Published packs
+
+The [Publish packs](../.github/workflows/publish-pack.yml) workflow runs every
+Monday (and on demand). For each area config it snapshots OpenBeta, builds the
+pack from that snapshot and, if `pack.db` differs from the last published one,
+creates a GitHub release:
+
+- Tag: `<pack_id>-<YYYY-MM-DD>-<first 8 hex digits of pack.db's sha256>`, for
+  example `devils_lake-2026-12-07-7ca880f0`. The newest release whose tag
+  starts with `<pack_id>-` is the current pack for that area.
+- Assets: `pack.db`, `manifest.json`, `openbeta-snapshot.json` (the exact
+  input, so `climbid-data build --snapshot` reproduces the same `pack.db`) and,
+  after the first release, `diff.json` (`climbid-data diff --json` against the
+  previous release).
+- Notes: the same diff as Markdown, led by a warning when climb or area ids
+  were removed.
+
+Releases are never deleted, so every pack that was ever published stays
+downloadable and a reader can roll back to any of them.
+
+To install a published pack:
+
+1. Find the newest release for the pack, e.g.
+   `gh release list --repo perryqh/climbid-data --json tagName --jq '[.[] | select(.tagName | startswith("devils_lake-"))][0].tagName'`.
+2. Download `pack.db` and `manifest.json` from it.
+3. Check `schema_version` and the `sha256` and `bytes` in `manifest.json`
+   (see [What readers should do](#what-readers-should-do)).
+4. Run `climbid-data diff <pack in use> <new pack.db> --fail-on-removed`
+   (the release's `diff.json` is the same report, but only if the pack in use
+   is the previous release). Exit status 2 means ids from the old pack are
+   gone; anything outside the pack that stores those ids needs remapping
+   first. `likely_replaced_by` lists new ids under the same parent
+   with the same name (ignoring case and punctuation), the usual result of a
+   merge in OpenBeta.
+
+## `climbid-data diff`
+
+`climbid-data diff old.db new.db` compares the `area` and `climb` tables by
+UUID and lists removed, added, renamed, moved (new parent) and regraded climbs,
+and removed, added, renamed and moved areas. `--json` prints the same as JSON;
+`--fail-on-removed` exits 2 when any id was removed (1 is an error). It reads
+packs of any schema version that has those two tables.
+
 ## Licensing
 
 Climb and area data come from OpenBeta (CC0). Carry `attribution` with any

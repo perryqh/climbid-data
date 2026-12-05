@@ -5,6 +5,7 @@
 pub mod bbox;
 pub mod build;
 pub mod config;
+pub mod diff;
 pub mod openbeta;
 pub mod packdb;
 
